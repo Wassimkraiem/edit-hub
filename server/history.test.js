@@ -34,6 +34,7 @@ test('archive hides a conversation (Archived lists it, restore brings it back); 
   const folder = h.transcriptsOf(crewDir), id = '22222222-2222-3333-4444-555555555555';
   fs.writeFileSync(path.join(folder, id + '.jsonl'), JSON.stringify({ type: 'user', message: { content: 'Make a reel' } }));
   fs.mkdirSync(path.join(folder, id, 'subagents'), { recursive: true });
+  h.archive({ id, on: false });   // an interrupted earlier run can leave this id archived in the scratch settings
   assert.ok(h.list().some(c => c.id === id));
   h.archive({ id });
   assert.ok(!h.list().some(c => c.id === id)); assert.ok(h.list(50, { archived: true }).some(c => c.id === id));

@@ -64,6 +64,6 @@ test('legacy retirement only recycles and refuses a partial Recycle Bin result',
 });
 
 test('render dialogs offer only this OS encoders, and a film CHROME setting wins over the hub browser', () => {
-  assert.match(read('server/jobs.ts'), /codecs: ENCODERS\.filter\(n => n === 'auto' \|\| n === 'x264' \|\| PROBE_ORDER\.includes\(n\)\)/);
+  assert.match(read('server/jobs.js'), /codecs: ENCODERS\.filter\(n => n === 'auto' \|\| n === 'x264' \|\| PROBE_ORDER\.includes\(n\)\)/);
   for (const f of ['templates/new-film/render.js', 'examples/hello-film/render.js']) assert.match(read(f), /const c = \[process\.env\.CHROME, process\.env\.VIDEOHUB_BROWSER,/, f);
 });

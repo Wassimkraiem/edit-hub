@@ -1,4 +1,3 @@
-import { tsSource } from '../../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ import vm from 'node:vm';
 
 // Run the real source with a controlled frame scheduler and same-origin film iframe.
 // No film rendering, browser, audio file or running Edit Hub server is required.
-const source = tsSource(new URL('./live.ts', import.meta.url))
+const source = fs.readFileSync(new URL('./live.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '')
   .replace('export function createLiveSource', 'function createLiveSource');
 

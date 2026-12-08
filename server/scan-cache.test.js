@@ -1,10 +1,9 @@
-import { tsSource } from './ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = tsSource(new URL('./scan.ts', import.meta.url));
+const source = fs.readFileSync(new URL('./scan.js', import.meta.url), 'utf8');
 const code = source.slice(source.indexOf('async function samePicture('), source.indexOf('// ---------- roles of finished videos'));
 const clip = name => ({ path: '/films/' + name + '.mp4', size: 100, mtime: 1, info: { dur: 10 } });
 

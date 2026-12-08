@@ -411,7 +411,7 @@
 
 /* transport: a bigger, coloured play button; "Add note" stands out */
 .rv2-transport { height: 40px; padding: 0 6px; gap: 5px; border: 1px solid var(--border); }
-.rv2-transport .play { width: 46px; height: 32px; border-radius: 16px; background: var(--accent); color: var(--color-accent-ink); font-size: 14px; box-shadow: 0 2px 8px color-mix(in oklab, var(--accent) 30%, transparent); }
+.rv2-transport .play { width: 46px; height: 32px; border-radius: 16px; background: var(--accent); color: var(--color-accent-ink); font-size: 14px; box-shadow: 0 2px 6px rgb(0 0 0 / .35); }
 .rv2-transport .play:hover { filter: brightness(1.1); background: var(--accent); }
 .rv2-transport .tbtn { height: 30px; border-radius: 7px; }
 .rv2-transport .tp-note { background: var(--accent-bg); color: var(--accent); border-color: #6b4220; font-weight: 600; }

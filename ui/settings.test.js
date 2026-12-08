@@ -1,4 +1,3 @@
-import { tsSource } from '../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ import vm from 'node:vm';
 import { agentName, setAgentName } from './agent.js';
 import { sameFolder, setSystemCapabilities } from './system.js';
 
-const source = tsSource(new URL('./app.ts', import.meta.url));
+const source = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
 const settingsCode = source.slice(source.indexOf('async function settingsPage'), source.indexOf('// One picker serves'));
 function element(tag, attrs = {}, ...children) {
   const el = { tag, ...attrs, value: String(attrs.value || ''), children: children.flat(Infinity).filter(x => x != null),

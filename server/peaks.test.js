@@ -1,10 +1,9 @@
-import { tsSource } from './ts-source.js';
 // peaksOf from server/media.js, read from the source (importing media.js would set up its cache folders)
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 
-const src = tsSource(new URL('./media.ts', import.meta.url));
+const src = fs.readFileSync(new URL('./media.js', import.meta.url), 'utf8');
 const body = src.match(/export function peaksOf[\s\S]*?\r?\n}\r?\n/)[0].replace(/^export /, '');   // \r?: a Windows clone has CRLF
 const peaksOf = new Function(body + '; return peaksOf;')();
 

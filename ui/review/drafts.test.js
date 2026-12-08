@@ -1,4 +1,3 @@
-import { tsSource } from '../../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ import vm from 'node:vm';
 
 // Exercise the real draft/click/save functions without starting the router, SSE,
 // a film, a render or a real note request. Playback and DOM effects are observed.
-const source = tsSource(new URL('../review.ts', import.meta.url));
+const source = fs.readFileSync(new URL('../review.js', import.meta.url), 'utf8');
 const draftFunctions = source.slice(source.indexOf('  // ---------- tools + drafts'), source.indexOf('  // The user felt'));
 const clickFunction = source.slice(source.indexOf('  function quickPoint('), source.indexOf('  // a mark was just drawn'));
 const quickEmpty = source.match(/^  const quickEmpty = .*$/m)?.[0];
@@ -181,7 +180,7 @@ test('a delayed failed save parks its old draft and never overwrites a newer act
 });
 
 test('the real notes composer writes to the switched draft and its shelf exposes explicit restoration', () => {
-  const panelSource = tsSource(new URL('./notes.ts', import.meta.url))
+  const panelSource = fs.readFileSync(new URL('./notes.js', import.meta.url), 'utf8')
     .replace(/^import .+;\r?$/gm, '')
     .replace('export function createNotesPanel', 'function createNotesPanel');
   function node(tag, attrs = {}, ...children) {

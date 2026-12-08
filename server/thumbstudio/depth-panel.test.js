@@ -1,4 +1,3 @@
-import { tsSource } from '../ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -6,7 +5,7 @@ import vm from 'node:vm';
 
 // The app helper starts the browser's router/SSE connection. Run the actual panel
 // in a small DOM sandbox so these tests can exercise pointer and resize behavior.
-const source = tsSource(new URL('../../ui/thumbstudio/depth.ts', import.meta.url))
+const source = fs.readFileSync(new URL('../../ui/thumbstudio/depth.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '')
   .replace('export function createDepthPanel', 'function createDepthPanel');
 

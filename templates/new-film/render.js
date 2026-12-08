@@ -158,7 +158,8 @@ async function openPage(br, sockets, id) {
   await p.waitForFunction('window.READY === true', { timeout: 120000 });
   const cdp = await p.target().createCDPSession();
   const shot = async (t, format = 'png') => {
-    const err = await p.evaluate(t => { try { window.renderOut(t); return null; } catch (e) { return String(e.stack || e); } }, t);
+    // a page with window.__seek(t) (onetake-style comps) resolves it once that frame's images are decoded: wait for it
+    const err = await p.evaluate(async t => { try { if (typeof window.__seek === 'function') await window.__seek(t); else window.renderOut(t); return null; } catch (e) { return String(e.stack || e); } }, t);
     if (err) console.error('t=' + t, err);
     const { data } = await cdp.send('Page.captureScreenshot', { format, ...(format === 'jpeg' ? { quality: 92 } : {}), optimizeForSpeed: true, clip: { x: 0, y: 0, width: VW, height: VH, scale } });
     return Buffer.from(data, 'base64');
@@ -267,7 +268,9 @@ async function shotChunk(w, a, b, tmp, hold) {
   const puppeteer = loadPuppeteer(), exe = browserPath();
   // 2D canvases are drawn in software: Chromium moves a canvas that is read back often (the raw path) to software
   // drawing anyway, and with both paths on the same rasteriser raw frames and screenshots are pixel-identical (WebGL is
-  // not affected)
+  // not affected). Measured 2026-12 (Edge 158, RTX 5070 Ti): a GPU 2D canvas draws ~2x faster, but Chromium moves it to
+  // another rasteriser after 100 getImageData calls (pixels jump by up to 72 levels mid-render) and even identical GPU
+  // draws differ by up to 3 levels, so GPU drawing would make renders non-deterministic
   const launch = () => puppeteer.launch({ executablePath: exe, headless: 'new', protocolTimeout: 0, args: ['--allow-file-access-from-files', '--force-device-scale-factor=1', '--hide-scrollbars', '--disable-accelerated-2d-canvas'] });
 
   if (process.argv[2] === 'snap') {

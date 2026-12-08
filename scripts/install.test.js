@@ -112,7 +112,7 @@ test('updater checks all file types before stopping the server or making a parti
 });
 test('launcher does not open a different program that wins a startup port race', async () => {
   const o = fixture(); let polls = 0;
-  await assert.rejects(runInstaller({ action: 'open' }, { ...o, request: async () => ++polls === 1 ? null : { app: 'edithub', pid: 456 }, spawnServer: () => ({ pid: 999, on() {}, unref() {} }), delay: async () => {} }), /acquired the VideoHub port/); assert.deepEqual(o.calls, []);
+  await assert.rejects(runInstaller({ action: 'open' }, { ...o, request: async () => ++polls === 1 ? null : { app: 'edithub', pid: 456 }, spawnServer: () => ({ pid: 999, on() {}, unref() {} }), delay: async () => {} }), /acquired the Edit Hub port/); assert.deepEqual(o.calls, []);
 });
 test('Windows lifecycle uses the same queue and ownership checks without allowing dry-run API contact', async () => {
   const o = fixture(), platform = { ...o.platform, IS_WIN: true }, stopped = [];

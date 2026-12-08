@@ -1,4 +1,3 @@
-import { tsSource } from './ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -10,7 +9,7 @@ import { refersToHub, isInside } from './util.js';
 import { ENCODERS, LABELS, PROBE_ORDER, encoderEnv } from './encoders.js';
 
 // Run the actual queue with in-memory files and fake child processes: never renders a film.
-const code = tsSource(new URL('./jobs.ts', import.meta.url))
+const code = fs.readFileSync(new URL('./jobs.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '').replace(/\bexport /g, '');
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
 function harness(platform = {}) {

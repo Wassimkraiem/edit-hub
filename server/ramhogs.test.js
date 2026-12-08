@@ -1,10 +1,9 @@
-import { tsSource } from './ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = tsSource(new URL('./ramhogs.ts', import.meta.url))
+const source = fs.readFileSync(new URL('./ramhogs.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '').replace(/\bexport /g, '');
 function harness(rows, OS = 'win32') {
   const ctx = { OS, processList: async () => rows };

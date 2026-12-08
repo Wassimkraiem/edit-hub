@@ -1,10 +1,9 @@
-import { tsSource } from '../../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const code = tsSource(new URL('./cover.ts', import.meta.url)).replace('export function', 'function');
+const code = fs.readFileSync(new URL('./cover.js', import.meta.url), 'utf8').replace('export function', 'function');
 function harness() {
   let isVisible = true, copies = 0, fail = false, sequence = 0;
   const pending = new Map(), saves = [];

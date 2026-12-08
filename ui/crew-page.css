@@ -117,6 +117,18 @@
 .cw-kit { display: grid; gap: var(--space-xs); margin: var(--space-md) 0; padding: var(--space-sm); border: var(--rule-hair) solid var(--cw-line-2); border-radius: var(--radius-card); }
 .cw-kit h2 { margin: 0; font-size: 1.05rem; }
 .cw-kit .cw-row { display: flex; gap: var(--space-xs); }
+.cw-people { display: grid; gap: var(--space-sm); }
+.cw-person { display: grid; gap: var(--space-2xs); padding: var(--space-xs) 0; border-top: var(--rule-hair) solid var(--cw-line-2); }
+.cw-person input[type="text"], .cw-person input[type="password"], .cw-login input, .cw-role select { font: inherit; padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--cw-line-2); border-radius: var(--radius-card); background: transparent; color: inherit; min-width: 0; }
+.cw-roles { display: grid; gap: var(--space-2xs); }
+.cw-role { display: grid; grid-template-columns: minmax(6em, max-content) minmax(0, 1fr); gap: var(--space-xs); align-items: center; }
+.cw-login { max-width: 360px; margin: 10vh auto; }
+.cw-slots { display: grid; gap: var(--space-2xs); }
+.cw-slot { flex-wrap: wrap; align-items: center; }
+.cw-slot select, .cw-slot input { font: inherit; padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--cw-line-2); border-radius: var(--radius-card); background: transparent; color: inherit; }
+.cw-bookings { margin: 0; padding-left: 1.1em; display: grid; gap: var(--space-2xs); }
+.cw-booking.is-booked b { color: var(--color-live); }
+.cw-booking.is-failed b, .cw-booking.is-no-video b, .cw-booking.is-no-slot b, .cw-booking.is-no-channel b { color: var(--color-error); }
 /* History rows: Archive / Delete show on hover or keyboard focus */
 .cw-hrow { position: relative; }
 .cw-hacts { position: absolute; inset-block: 0; inset-inline-end: var(--space-2xs); display: none; align-items: center; gap: 2px; padding-inline-start: var(--space-sm); background: var(--cw-raise); }

@@ -10,3 +10,7 @@ crews/*
 !crews/starter/
 # your local Claude Code settings (the test instance launch config)
 .claude/
+
+# Claude session handoff (personal)
+.claude/handoff.md
+.claude/settings.local.json

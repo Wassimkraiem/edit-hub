@@ -1,10 +1,9 @@
-import { tsSource } from '../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = tsSource(new URL('./app.ts', import.meta.url));
+const source = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
 function element(tag, attrs = {}, ...children) {
   return { tag, ...attrs, value: attrs.value || '', children: children.flat(Infinity).filter(c => c != null),
     append(...next) { this.children.push(...next.flat(Infinity)); }, replaceWith() {} };

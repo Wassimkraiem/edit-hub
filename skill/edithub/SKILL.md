@@ -9,11 +9,40 @@ Edit Hub (installed at `{{VIDEOHUB_DIR}}`, UI http://127.0.0.1:7788) is where th
 frames, draws on them and leaves notes, and where renders are queued one at a time with CPU/RAM protection.
 **The user's rule: a film is reviewed in Edit Hub's live preview first and rendered only when the user asks.**
 
+## The editing order for recorded footage (talking head, long-form, screen recordings)
+Five stages, in this order. **Each stage ends with the user's review; never start the next stage before they approve.**
+Stages 1 and 2 matter most: fixing a cut or a frame there is cheap, fixing it after the build is not.
+**Autopilot:** if the user says "do everything" / "do the rest" (any stage), run the remaining stages without stopping
+and stop only for what only they can decide (a line never said, an unclear fact, a missing clip). At the end show the
+result and list which stages they did not review.
+
+1. **Rough cut (review gate).** Inputs can be several sources: camera takes, screen recordings, other clips (copy
+   them into the film's `raw/` folder). Transcribe word by word, then cut retakes (keep the last clean take), false
+   starts, stutters and dead air (keep a breath at every join), in script order. Write the result as `roughcut.json`
+   in the film folder (format: `docs/ROUGHCUT.md`): kept pieces per source, V1 = voice/camera, V2 = clips on top; the
+   recordings are never changed, so every cut can be undone. Call `hub_roughcut({project})`: it opens the rough-cut
+   page, a timeline like Premiere/CapCut. Then STOP. The user fixes the cut by hand there (C at the mouse cuts, Delete
+   removes, dragging an edge pulls back what was cut, Before/After compare) and presses "Approve rough cut"; never
+   spend turns perfecting edges yourself. When the approval is pasted, `hub_roughcut({project, open:false})` gives the
+   approved edit list: build from it only. No graphics yet.
+2. **Storyboard (review gate).** From the approved cut: split it into beats tied to the words (one idea each, ~10-15 s)
+   — the beat keeps its word anchors, so later trims don't break it. Per beat: time range, the line, what is on
+   screen (face big / face in a corner / full camera / screen recording / the visual), and 1-2 **stills** in the
+   film's style (`node render.js snap …`), no animation. Show all beats on one page (number, time, line, stills) and
+   wait: the user approves or changes beats by number.
+3. **Build.** Animate the approved beats, one scene per beat in `VH_SCENES`. Check your own stills, then have a fresh
+   subagent (one that did not build it) check the frames. Then `hub_live` and the notes loop below (sections 2-3).
+4. **Sound design (review gate).** Only after the picture is approved: effects on the animation events (whoosh on a
+   transition, click or pop on a reveal) from a short list of sounds the user approved, voice untouched, mastered to
+   about -14 LUFS. The user listens in the live preview.
+5. **Render.** Only when the user asks, through the queue (section 4).
+
 ## Tools (MCP server `videohub`)
 
 | Tool | Use |
 |---|---|
 | `hub_live({project?, open?})` | Open the film in the live preview — it plays from its code, no render. Call it as soon as a new film plays, then stop and wait for the user's notes. |
+| `hub_roughcut({project?, open?})` | Rough cut review: opens the timeline page for your `roughcut.json`; with `open:false` reads the user's edit list and whether it is approved. |
 | `hub_workspace()` | Where this PC keeps its video work: the workspace, the films folder for new films, the outputs folder. Call it before creating a new film. |
 | `hub_project({project?, set?})` | Find the project (folder / name / id; default: the working folder): status, versions, open notes, render recipe. `set` saves `title`, `status`, `render` (`env.DUR`, `workers`, `mux`). |
 | `hub_notes({project?})` | The user's open notes: time, frame, chunks, text, picture paths. Marks them "claude". |
@@ -104,6 +133,17 @@ composition guide; if missing, ask the user to press "Export" first) → generat
 (layout.png as the first reference image) → `hub_thumb_variant({id, file, prompt?, parent?, fixes?})`. Never draw the
 title text into the image: the user adds it in Edit Hub's Final step. New templates go into the user templates folder
 (Settings) in the format of `{{VIDEOHUB_DIR}}/templates/thumbnail/SCHEMA.md`.
+
+## Brand posts
+A brand's posts (1:1, 4:5, 9:16 pictures, carousels) are made from **post styles**: pages in the crew folder's
+`post-styles/<id>/`, written to the contract in `{{VIDEOHUB_DIR}}/templates/post-styles/README.md` (read it before
+writing or changing a style). Same rule as films: **preview first, render only when the user asks.**
+`hub_post_styles({crew?})` lists styles and their slots (with max lengths) → `hub_post_live({style, post?, format?, page?})`
+opens the preview, then STOP and wait for notes → `hub_post_notes({style | post})` → fix the style code (the preview
+reloads itself), then `hub_post_note_update({style | post, id, status:"fixed", reply})` for each note →
+`hub_post_render({posts:[folders]})` only on the user's request. `hub_post_fill({post | posts[], values})` writes a
+post's slot values; keep text within each slot's max length and in the brand's language (carousel keys are
+`<pageId>.<slotKey>`). `crew` is a crew id (its folder name) or folder; default the active crew.
 
 ## Cleanup
 Intermediate files (silent renders next to a voiced final, old chunks, browser profiles, old QA frames, old versions)

@@ -1,0 +1,9 @@
+/* Film tabs (film-tabs.js): a browser-like strip above the page */
+.filmtabs { position: sticky; top: 0; z-index: 20; display: flex; gap: 2px; padding: 6px 8px 0; overflow-x: auto; background: var(--bg); border-bottom: 1px solid var(--border); scrollbar-width: thin; }
+.filmtab { display: flex; align-items: center; gap: 6px; flex: 0 1 220px; min-width: 110px; padding: 6px 6px 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; color: var(--muted); text-decoration: none; font-size: var(--text-sm); }
+.filmtab:hover { background: var(--card); color: var(--text); }
+.filmtab.on { background: var(--panel); border-color: var(--border); color: var(--text); margin-bottom: -1px; }
+.filmtab-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filmtab-x { flex: none; padding: 0 5px; border: 0; background: none; color: inherit; border-radius: 4px; line-height: 1.4; cursor: pointer; }
+.filmtab-x:hover { background: var(--card2); }
+.filmtab:focus-visible, .filmtab-x:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }

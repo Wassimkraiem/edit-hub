@@ -1,10 +1,9 @@
-import { tsSource } from '../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const source = tsSource(new URL('./app.ts', import.meta.url));
+const source = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
 const loader = source.slice(source.indexOf('// load a card\'s picture'), source.indexOf('function tile('));
 
 function harness() {

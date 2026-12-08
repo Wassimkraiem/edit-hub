@@ -1,10 +1,9 @@
-import { tsSource } from '../../server/ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import vm from 'node:vm';
 
-const code = tsSource(new URL('./renderbtn.ts', import.meta.url))
+const code = fs.readFileSync(new URL('./renderbtn.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '').replace('export function', 'function');
 
 test('rapid clicks and a late job-list response cannot open duplicate render dialogs', async () => {

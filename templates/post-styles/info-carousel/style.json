@@ -1,0 +1,86 @@
+{
+  "id": "info-carousel",
+  "name": "Info carousel",
+  "desc": "A swipeable post: cover, three points, closing call to action. Right-to-left when the text is Arabic.",
+  "formats": [
+    "4:5"
+  ],
+  "slots": {},
+  "pages": [
+    {
+      "id": "cover",
+      "label": "Cover",
+      "slots": {
+        "title": {
+          "label": "Title",
+          "kind": "text",
+          "max": 60
+        },
+        "subtitle": {
+          "label": "Subtitle",
+          "kind": "text",
+          "max": 90
+        }
+      }
+    },
+    {
+      "id": "point-1",
+      "label": "Point 1",
+      "slots": {
+        "heading": {
+          "label": "Heading",
+          "kind": "text",
+          "max": 50
+        },
+        "text": {
+          "label": "Text",
+          "kind": "text",
+          "max": 220
+        }
+      }
+    },
+    {
+      "id": "point-2",
+      "label": "Point 2",
+      "slots": {
+        "heading": {
+          "label": "Heading",
+          "kind": "text",
+          "max": 50
+        },
+        "text": {
+          "label": "Text",
+          "kind": "text",
+          "max": 220
+        }
+      }
+    },
+    {
+      "id": "point-3",
+      "label": "Point 3",
+      "slots": {
+        "heading": {
+          "label": "Heading",
+          "kind": "text",
+          "max": 50
+        },
+        "text": {
+          "label": "Text",
+          "kind": "text",
+          "max": 220
+        }
+      }
+    },
+    {
+      "id": "end",
+      "label": "End",
+      "slots": {
+        "cta": {
+          "label": "Call to action",
+          "kind": "text",
+          "max": 40
+        }
+      }
+    }
+  ]
+}

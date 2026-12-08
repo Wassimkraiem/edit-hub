@@ -70,8 +70,8 @@ flowchart LR
   <section>
     <h2>The stack</h2>
     <div class="grid">
-      <div class="cell"><h3>Server</h3><p>TypeScript on Node 22.13+, with no build step: Node strips the types as each file loads (<code>server/ts.js</code>), and the installer stays plain JavaScript so it runs on any Node 22. No framework. One loopback HTTP server with Server-Sent Events for live updates. It refuses any page that is not its own.</p></div>
-      <div class="cell"><h3>Page</h3><p>TypeScript modules the server hands to the browser with their types removed, and CSS tokens. One theme file sets every colour and font; each page is a function that draws into the main area.</p></div>
+      <div class="cell"><h3>Server</h3><p>Node 22, ES modules, no framework and no build step. One loopback HTTP server with Server-Sent Events for live updates. It refuses any page that is not its own.</p></div>
+      <div class="cell"><h3>Page</h3><p>Plain JavaScript modules and CSS tokens. One theme file sets every colour and font; each page is a function that draws into the main area.</p></div>
       <div class="cell"><h3>Agents</h3><p>Claude Code: the Director as <code>claude -p --input-format stream-json</code>, crew agents as its subagents (Sonnet unless an agent names a model), skills as Markdown folders.</p></div>
       <div class="cell"><h3>Media</h3><p>ffmpeg for cutting, mixing and encoding; faster-whisper (Python, GPU when there is one) for transcripts and the microphone; films are HTML (HyperFrames) rendered to MP4.</p></div>
       <div class="cell"><h3>Tools for agents</h3><p>An MCP server (<code>hub_live</code>, <code>hub_notes</code>, <code>hub_render</code>, <code>hub_project</code>…) so agents open previews, read your notes and queue renders.</p></div>
@@ -156,5 +156,5 @@ sequenceDiagram
     </div>
   </section>
 
-  <footer><p>Edit Hub is based on VideoHub by its contributors (MIT licence). The cut pipeline is Nate Herk's herk-edit-kit (MIT). Built and tested with 375 automated tests and a TypeScript type check.</p></footer>
+  <footer><p>Edit Hub is based on VideoHub by its contributors (MIT licence). The cut pipeline is Nate Herk's herk-edit-kit (MIT). Built and tested with 375 automated tests.</p></footer>
 </main>

@@ -2,25 +2,11 @@
 
 VideoHub is a local review studio and protected render queue for code-made videos on Windows, Linux and macOS, with Claude Code or OpenCode. Linux and macOS are new, not yet tested on real machines. Node 22+, ES modules, no build step, vanilla-JS UI and built-in render protection. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md) and the film [project contract](docs/PROJECT-CONTRACT.md). Root `AGENTS.md` points to these same instructions.
 
-## Installing VideoHub for the user
-When the user opens this folder in an agent and asks to install or set up VideoHub, do the install for them. Explain each step briefly in their language. Do not change application code during an install. Keep unrelated user rules and agent settings intact.
-
-1. **Requirements.** Check Node 22+, ffmpeg and a native Chrome/Chromium/Edge browser. Explain missing tools before installing system packages; setup itself only prints instructions. Windows hints: `winget install -e --id OpenJS.NodeJS.LTS`, `winget install -e --id Gyan.FFmpeg`, `winget install -e --id Google.Chrome`. Linux: the distribution's Node 22+ package and `apt install ffmpeg`, `dnf install ffmpeg` or `pacman -S ffmpeg`; use a native browser, not a Snap/Flatpak wrapper. macOS with Homebrew: `brew install node ffmpeg`, `brew install --cask google-chrome`.
-2. **Inspect without changes.** Windows: `node scripts/install.mjs setup --dry-run`. Linux/macOS: `bash setup.sh --dry-run`. `node scripts/init-config.mjs --state` shows existing answers and discovered folders; `--detect` checks graphics encoders. Do not re-ask decisions already saved.
-3. **Collect the missing answers** using a concise question tool and the recommended answer first: workspace (default `Documents/VideoHub`, containing films, outputs, sounds, thumbnails and archive); watch discovered video folders (no); graphics encoding when available (yes); selected agents (Claude Code, OpenCode or both); review-before-render rule (yes); Desktop shortcut (yes); start at login (no); example film (yes). Validate a typed workspace with `node scripts/init-config.mjs --check "<folder>"`. Detect agents by their CLI or config folder. Ask which to use when both or neither are detected, unless already specified.
-4. **Install once with the answers.** Windows: `node scripts/install.mjs setup --workspace "<folder>" --agents claude,opencode --watch-found yes|no --gpu-encoder yes|no --global-rule yes|no --shortcut yes|no --startup yes|no --example yes|no`. Linux/macOS: `bash setup.sh --workspace "<folder>" --agents claude,opencode --watch-found yes|no --gpu-encoder yes|no --global-rule yes|no --shortcut yes|no --startup yes|no --example yes|no`. Pass only the selected agents and replace each choice with the actual answer. `--yes` accepts recommendations; legacy Windows parameter spellings remain compatibility aliases. Re-runs preserve folders, configuration values and remembered answers. Read the output and explain any remaining step or failure.
-5. **Check the installation.** `node server/cli.js hub_workspace` prints the workspace; open with `open.cmd` on Windows or `bash open.sh` on Linux/macOS. With an example, inspect it using `hub_project`. Show a new film in live preview before any render and wait for the user's review.
-6. **Explain what comes next.** Give the workspace location and launcher, suggest opening the example card and leaving a note, and tell them to start a new selected-agent session for `hub_*` tools. Films belong in `<workspace>/films`, never inside the VideoHub installation.
-
-On macOS the Desktop launcher is `VideoHub.command` and briefly opens Terminal. If blocked on first use, explain System Settings → Privacy & Security → Open Anyway; `bash open.sh` is also available. No `.app` bundle is created. Finder Trash may require Automation permission. macOS cannot limit CPU cores: priority, background QoS and RAM protection remain available.
+## Install, update, uninstall
+When the user asks to install, set up, update or uninstall VideoHub, read `docs/agent/install.md` first and follow it.
 
 ## Agent integration
 Each selected agent gets its own MCP registration, skill and optional marked VideoHub rule block. The one skill source is `skill/videohub/SKILL.md`; never copy personal rules from one agent to the other. Claude global rules are in `~/.claude/CLAUDE.md`; OpenCode uses `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`). When OpenCode's file exists, it takes precedence over the Claude compatibility rules; setup prints this consequence. MCP changes prefer the agent CLI, and unreadable/conflicting configuration is left untouched. Update/uninstall may change only integration entries owned by the target install. Settings → Agent name controls presentation; stored note values remain compatible.
-
-## Updating and uninstalling
-From the new downloaded folder, preview then run `node scripts/install.mjs update --target "<install>"` on Windows (`UPDATE.cmd` is the clickable Node entry point) or `bash update.sh --target "<install>"` on Linux/macOS. The update stops only the identified install after checking no render/cleanup is active, backs up replaced code and preserves data, films and notes. Windows update also retires a recognized old render-protection helper belonging to the target install without executing it; nothing is compiled. Restart the selected agent afterwards.
-
-Uninstall from the installed folder with `node scripts/install.mjs uninstall` (`UNINSTALL.cmd` is the clickable entry) on Windows or `bash uninstall.sh` on Linux/macOS, using `--dry-run` first. Optional `.ps1` compatibility wrappers respect native execution policy; use Node when that policy blocks scripts, without changing it. It removes only owned integrations and launchers. Films, outputs, notes, settings and program files remain.
 
 ## Map
 - `server/platform.js`: operating-system integrations and injectable dependencies. Keep OS selection here; preserve Windows behavior and existing public return shapes.
@@ -47,3 +33,7 @@ Older distributed copies are not updated by source edits: distribute the new ver
 For a Windows security warning, collect the product, exact alert/detection ID, affected file and version. Distinguish malware detection, SmartScreen reputation, Smart App Control and PowerShell execution policy. Source hardening and passing tests do not establish a false-positive verdict or guarantee future scanner results. Do not disable security tools, add broad exclusions, remove download protections or lower execution policy. A vendor review, when appropriate, uses that vendor's official process and only a file the user has authorized for submission; never upload automatically. See [Windows security guidance](docs/WINDOWS-SECURITY.md).
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for performance, filesystem watcher, media and local-server security pitfalls.
+
+## Handoff between sessions
+
+@.claude/handoff.md

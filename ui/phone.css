@@ -1,0 +1,82 @@
+/* local addition: Edit Hub on a phone (phone access over Tailscale). Loaded last; only narrow screens change.
+   Phone use is on the move: talk to the Director, watch a film and leave notes, check renders, approve plans.
+   So: a bottom tab bar in thumb reach (Director, Films, Renders, Approvals, More), one column, chat first,
+   the film player first on the review page, and nothing that scrolls the page sideways. */
+.nav .nav-more, .nav .nav-break { display: none; }
+@media (max-width: 760px) {
+  :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
+  html, body { overflow-x: clip; }
+  .app, .app.app-editor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: 100dvh; }
+  .main { min-width: 0; padding-bottom: var(--tabbar-h); padding-top: env(safe-area-inset-top); }
+
+  /* ---- bottom tab bar; "More" opens the rest as a sheet above it */
+  .side { position: fixed; inset: auto 0 0 0; z-index: 60; display: block; padding: 0 4px env(safe-area-inset-bottom); border: 0; border-top: var(--rule-hair, 1px) solid var(--color-rule, var(--border)); }
+  .side .logo, .side .live { display: none; }
+  .nav { display: flex; flex-direction: row; flex-wrap: wrap; gap: 0; }
+  .nav a { flex: 1 1 0; min-width: 0; min-height: 58px; padding: 6px 2px; justify-content: center; flex-direction: column; gap: 2px; font-size: 12.5px; white-space: nowrap; border-radius: 10px; }
+  .nav a.on { box-shadow: none; color: var(--color-ink, var(--text)); background: transparent; }
+  .nav a.on::before { content: ""; width: 22px; height: 3px; border-radius: 2px; background: var(--color-accent, var(--accent)); margin-bottom: 3px; }
+  .nav a .count { margin: 0; padding: 0 6px; font-size: 10.5px; line-height: 16px; }
+  .nav a .count.newout { display: none; }   /* "144 new" is desk detail; the tab stays readable */
+  .nav a[hidden] { display: none; }
+  .nav a:not(.tab):not(.nav-more) { display: none; }
+  .nav .nav-more { display: flex; }
+  .side.open { padding-top: 8px; box-shadow: 0 -12px 32px rgb(0 0 0 / .45); }
+  .side.open .nav a:not(.tab):not(.nav-more):not([hidden]) { display: flex; order: -1; flex: 0 0 33.333%; min-height: 48px; font-size: 14px; }
+  .nav a.tab, .nav .nav-more { order: 1; }
+  .side.open .nav .nav-break { display: block; order: 0; flex: 0 0 100%; height: 6px; border-bottom: var(--rule-hair, 1px) solid var(--color-rule, var(--border)); margin-bottom: 2px; }
+  .side .convbusy { position: fixed; left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px); z-index: 61; margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
+
+  /* ---- every page: phone padding, wrapping titles, fields iOS does not zoom into */
+  .page { padding: 14px 12px 32px; max-width: 100%; }
+  .page h1 { font-size: 1.6rem; overflow-wrap: break-word; min-width: 0; }
+  img, video, canvas, iframe { max-width: 100%; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  pre, code { white-space: pre-wrap; overflow-wrap: anywhere; }
+  input, select, textarea { font-size: 16px; max-width: 100%; }
+  .toast { left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px); max-width: none; }
+  .toast > div { max-width: 100%; }
+  .downbar { bottom: calc(var(--tabbar-h) + 8px); }
+
+  .split > * { min-width: 0; }
+  .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }   /* label above value: two columns do not fit a phone */
+  .kv > * { min-width: 0; overflow-wrap: anywhere; }
+  .kv .k { margin-top: 8px; }
+
+  /* ---- Crew: the chat first and full height; channels, history and agents below it */
+  .page.cw { display: flex; flex-direction: column; height: auto; min-height: 100%; }
+  .page.cw > .cw-main { height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-top)); order: 1; }
+  .page.cw > .cw-side { order: 2; max-height: none; overflow: visible; border-bottom: 0; border-top: var(--rule-hair) solid var(--cw-line); }
+  .cw-top, .dc-top { flex-wrap: wrap; row-gap: 6px; padding-inline: 12px; }
+  .cw-top h1, .dc-top h1, .dc-top h2 { white-space: nowrap; }
+  .dc-accts { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
+  .dc-acct-card { flex: none; max-width: 70vw; }
+  .dc-board { padding-inline: 12px; scrollbar-width: none; }
+
+  /* ---- review: the player first, then the drawing tools as a row, the notes, the timeline; the page scrolls */
+  .page.page-editor { height: auto; overflow: visible; padding: 6px 6px 16px; }
+  .rv2 { height: auto; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto auto;
+    grid-template-areas: "top" "stage" "tools" "side" "dock"; gap: 8px; }
+  .rv2-xsplit, .rv2-ysplit { display: none; }
+  .rv2-top .rv2-back { max-width: 38vw; }
+  .rv2-top .rv2-menu { display: none; }   /* the tab bar is the menu on a phone */
+  /* the editor's icon-only desk sidebar becomes the same labelled tab bar as every other page */
+  .app.app-editor > .main { grid-column: auto; overflow-y: auto; }
+  .app.app-editor:not(.side-peek) > .side, .app.app-editor.side-peek > .side { position: fixed; inset: auto 0 0 0; width: auto; padding: 0 4px env(safe-area-inset-bottom); box-shadow: none; overflow: visible; }
+  .app.app-editor:not(.side-peek) > .side .nav a { font-size: 12.5px; padding: 6px 2px; gap: 2px; }
+  .app.app-editor .nav a[data-nav]::before { content: none; }
+  .app.app-editor .nav a[data-nav].on::before { content: ""; }
+  .app.app-editor:not(.side-peek) > .side .nav .count { position: static; }
+  .rv2-center { height: min(68dvh, 150vw); }
+  .rv2-tools { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 4px; container-type: normal; scrollbar-width: none; }
+  .rv2-tools .tb { flex: none; width: 52px; min-height: 44px; }
+  .rv2-tools .tsep { width: 1px; height: 28px; margin: 0 3px; }
+  .rv2-side { max-height: none; min-height: 50dvh; }
+  .rv2-dock { height: 260px; overflow: auto; }
+
+  /* ---- Renders: the machine facts as one compact list, not four screen-high stat boxes */
+  .rfacts { grid-template-columns: 1fr 1fr; gap: 4px; }
+  .current-renders .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .current-renders .tile { padding: 8px 10px; min-height: 0; }
+  .current-renders .tile > :last-child { font-size: 1.15rem; line-height: 1.2; }
+}

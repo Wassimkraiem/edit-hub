@@ -44,7 +44,7 @@
 .dc-stepline.is-bad { color: var(--color-error); }
 .dc-divider { margin: var(--space-xs) 0; font-size: var(--text-xs); color: var(--color-muted); text-align: center; border-top: var(--rule-hair) solid var(--color-rule); padding-top: var(--space-xs); }
 .dc-welcome { padding: 14vh 0 0; text-align: center; display: grid; gap: var(--space-xs); justify-items: center; color: var(--color-muted); }
-.dc-welcome h2 { margin: 0; font-family: var(--font-display); font-weight: 400; font-size: var(--text-2xl); color: var(--color-ink); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+.dc-welcome h2 { margin: 0; font-family: var(--font-display); font-weight: 620; font-stretch: var(--display-stretch, 100%); font-size: var(--text-2xl); color: var(--color-ink); overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
 .dc-welcome p { max-width: 50ch; margin: 0; }
 .dc-brief { border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-sm); background: var(--color-paper-2); }
 .dc-brief.is-working { border-color: var(--color-accent); }
@@ -66,6 +66,16 @@
 .dc-perm { border: var(--rule-hair) solid var(--color-accent); border-radius: var(--radius-card); padding: var(--space-xs) var(--space-sm); display: grid; gap: var(--space-xs); }
 .dc-perm p { margin: 0; }
 .dc-perm code { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--text-xs); background: var(--color-paper-3); padding: var(--space-2xs) var(--space-xs); border-radius: 6px; }
+.dc-ask-q { border: 0; margin: 0; padding: 0; display: grid; gap: var(--space-2xs); min-width: 0; }
+.dc-ask-q legend { padding: 0; margin-bottom: var(--space-2xs); font-weight: 600; overflow-wrap: anywhere; }
+.dc-ask-tag { display: inline-block; margin-right: var(--space-2xs); padding: 0 var(--space-2xs); border-radius: var(--radius-card); background: var(--color-paper-3); color: var(--color-ink-2); font-size: var(--text-xs); font-weight: 400; }
+.dc-ask-opts { display: grid; gap: var(--space-2xs); }
+.dc-ask-opt { display: grid; gap: 2px; text-align: left; padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper-2); color: var(--color-ink); font: inherit; cursor: pointer; }
+.dc-ask-opt span { color: var(--color-ink-2); font-size: var(--text-sm); }
+.dc-ask-opt:hover { background: var(--color-paper-3); }
+.dc-ask-opt[aria-pressed="true"] { border-color: var(--color-accent); background: color-mix(in oklab, var(--color-accent) 10%, var(--color-paper-2)); }
+.dc-ask-opt:focus-visible, .dc-ask-own:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.dc-ask-own { padding: var(--space-2xs) var(--space-xs); border: var(--rule-hair) solid var(--color-rule-2); border-radius: var(--radius-card); background: var(--color-paper); color: var(--color-ink); font: inherit; }
 .dc-ok { margin: 0; color: var(--color-live); font-size: var(--text-sm); }
 .dc-no { margin: 0; color: var(--color-error); font-size: var(--text-sm); }
 
@@ -142,3 +152,10 @@
 .dc-node.is-link { cursor: pointer; }
 .dc-node.is-link:hover, .dc-node.is-link:active { border-color: var(--color-rule-2); background: var(--color-paper-3); }
 .dc-node.is-link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* the usage card: per run, its shape (turns, start and peak context), where the money went, and why */
+.dc-usagecard > ul > li { margin-bottom: var(--space-xs); }
+.dc-usage-shape { color: var(--color-muted); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.dc-why { margin: 4px 0 0; padding-left: 1.1em; font-size: var(--text-sm); }
+.dc-why em { color: var(--color-ink-2); font-style: normal; }
+.dc-why em::before { content: "→ "; color: var(--color-accent); }
+.dc-usagecard details { font-size: var(--text-xs); color: var(--color-muted); }

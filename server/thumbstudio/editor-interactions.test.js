@@ -1,4 +1,3 @@
-import { tsSource } from '../ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -9,7 +8,7 @@ import * as light from '../../ui/thumbstudio/light.js';
 
 // Exercise the actual editor and its real geometry/history helpers without
 // starting app.js's browser router, SSE connection.
-const source = tsSource(new URL('../../ui/thumbstudio/editor.ts', import.meta.url))
+const source = fs.readFileSync(new URL('../../ui/thumbstudio/editor.js', import.meta.url), 'utf8')
   .replace(/^import[\s\S]*?from ['"][^'"]+['"];\r?$/gm, '')
   .replace('export async function renderEditor', 'async function renderEditor');
 

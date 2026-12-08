@@ -1,11 +1,10 @@
-import { tsSource } from './ts-source.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 
-const source = tsSource(new URL('./guard.ts', import.meta.url))
+const source = fs.readFileSync(new URL('./guard.js', import.meta.url), 'utf8')
   .replace(/^import .+;\r?$/gm, '').replace(/\bexport /g, '');
 const flush = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
 function harness({ priority } = {}) {

@@ -17,7 +17,16 @@ render fast without losing quality, how to pick the encoder, how to check qualit
    Each worker prints which path it uses: `[w0] frames: raw canvas pixels` or `[w0] frames: PNG screenshots (why)`.
 2. **2D canvases are drawn in software** (`--disable-accelerated-2d-canvas`): Chromium moves a canvas that is read back
    often to software drawing anyway, and with both paths on the same rasteriser raw frames and screenshots are
-   pixel-identical. WebGL is not affected.
+   pixel-identical. WebGL is not affected. Re-measured 2026-12 (Edge 158, RTX 5070 Ti, a blur-heavy glass film): GPU
+   drawing cut the renderer's CPU time about in half, but Chromium moves the canvas to another rasteriser after exactly
+   100 `getImageData` calls (the same frame then differs by up to 72 levels), and even identical GPU draws differ by up
+   to 3 levels from run to run, while software drawing is bit-identical. So 2D canvases stay in software: a partial
+   re-render must match the chunks around it.
+   A page that also defines `window.__seek(t)` (a promise that resolves once that frame's images are decoded, as
+   onetake comps do) is captured after awaiting it. Such comps render through this script with `PAGE=comp.html`:
+   on a 3-chunk test this took 11 s and ~43 CPU-seconds, against 21 s and ~135 CPU-seconds through onetake's
+   `render.py` (a fresh set of 6 browsers per 2-second chunk, PNG files on disk, libx264). Pages captured as screenshots
+   can differ by 1 level on a few pixels between runs (seen around a scaled image), which is invisible.
 3. **Encoder** from `VIDEOHUB_ENCODER` (below). RGB is converted to YUV 4:2:0 with the BT.601 matrix (what renders
    used before, so old and new chunks of a film match) and the file is tagged so.
 4. **Watchdog:** a chunk that takes longer than 60 s + 2 s per frame is killed and rendered again in a fresh browser,

@@ -1,5 +1,5 @@
 // Thin shell entry points share their decisions here; runtime helpers never install OS packages silently.
-import { ID, FILE, PORT } from '../server/identity.js';
+import { APP, ID, FILE, PORT } from '../server/identity.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -83,7 +83,7 @@ export async function stopInstalledHub({ install, platform, port, request, stopP
   }
   if (procs.length) {
     for (let i = 0; i < 20; i++) { await delay(100); const rows = await platform.processList(); if (!Array.isArray(rows)) throw new Error('Cannot verify the server stopped; code was left unchanged'); if (!rows.some(p => processMatches(p, install, platform))) return; }
-    throw new Error('VideoHub is still running; code was left unchanged. Close it and retry');
+    throw new Error(APP + ' is still running; code was left unchanged. Close it and retry');
   }
 }
 // Retired Windows files of an older install: the compiled guard helper (+ its source, build script and backups) and,
@@ -176,17 +176,17 @@ export async function runInstaller(options, { hub = ROOT, platform = platformDef
     const base = 'http://127.0.0.1:' + portOf(install);
     if (dry) { say('start the local hub if needed' + (options.server ? ' (server only)' : ' and open its browser window')); return; }
     let ping = await request(base + '/api/ping');
-    if (ping && ping.app !== ID) throw new Error('Another program is using the VideoHub port');
+    if (ping && ping.app !== ID) throw new Error('Another program is using the ' + APP + ' port');
     if (ping) { const procs = await platform.processList(); if (!Array.isArray(procs)) throw new Error('Cannot verify which VideoHub install is using this port'); if (!procs.some(p => p.pid === ping.pid && processMatches(p, install, platform))) throw new Error('Another VideoHub install is using this port'); }
     if (!ping) {
       const c = spawnServer(process.execPath, [path.join(install, 'server', 'hub.js')], { cwd: install, detached: true, stdio: 'ignore', env, ...(platform.IS_WIN ? { windowsHide: true } : {}) });
       let spawnError; c.on('error', e => { spawnError = e; }); c.unref();
       for (let i = 0; i < 40 && !ping && !spawnError; i++) { await delay(250); ping = await request(base + '/api/ping'); }
-      if (!ping) throw new Error('VideoHub did not start: ' + (spawnError?.message || 'check Node.js and data/config.json'));
-      if (ping.app !== ID || ping.pid !== c.pid) throw new Error('Another program acquired the VideoHub port; no window was opened');
+      if (!ping) throw new Error(APP + ' did not start: ' + (spawnError?.message || 'check Node.js and data/config.json'));
+      if (ping.app !== ID || ping.pid !== c.pid) throw new Error('Another program acquired the ' + APP + ' port; no window was opened');
     }
     if (!options.server) await platform.openUrlWindow(base);
-    say('VideoHub is available at ' + base);
+    say(APP + ' is available at ' + base);
   };
   try {
     if (options.help) { log('Usage: ./setup.sh [--dry-run] [--yes] [--workspace PATH] [--agents claude,opencode] [--watch-found yes|no] [--gpu-encoder yes|no] [--global-rule yes|no] [--shortcut yes|no] [--startup yes|no] [--example yes|no]\n./update.sh [--target PATH] [--dry-run]\n./uninstall.sh [--dry-run]\n./open.sh [--server]'); return { actions, warnings }; }

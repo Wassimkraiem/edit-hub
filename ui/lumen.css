@@ -4,6 +4,10 @@
 /* Hallmark · pre-emit critique: P2 H2 E3 S3 R2 V3 · weakest: R (the review and thumbnail pages keep ~90 literal colours of their own), remapped through Edit Hub's tokens rather than rewritten */
 /* Hallmark · answered 38iii: no hero verb in an app; the rose marks recording only */
 @import url("./lumen-tokens.css");
+/* the display face: Archivo, served by Edit Hub itself (works offline and on a phone), a variable file with weight and
+   width; titles run it a little wide, like a film's title card, while the body stays DM Sans */
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("/fonts/archivo-latin-ext.woff2") format("woff2"); unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("/fonts/archivo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* local addition: Edit Hub restyled in Lumen. Edit Hub's own tokens now point at Lumen's, so every page changes
    look without its layout or code changing. Loaded after style.css, review.css and thumbstudio.css. */
@@ -16,8 +20,8 @@
   --color-accent: #4C9AFF; --color-accent-2: #38BDF8; --color-accent-ink: #04060A; --color-focus: #9CC5FF;
   --color-live: #34D399; --color-error: #F87171;
   --shadow-card: 0 18px 48px -24px rgb(0 0 0 / 0.85);
-  --font-display: "Space Grotesk", ui-sans-serif, system-ui, sans-serif; --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-outlier: "JetBrains Mono", ui-monospace, monospace; --display-weight: 600; --tracking-display: -0.02em;
+  --font-display: "Archivo", ui-sans-serif, system-ui, sans-serif; --font-body: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-outlier: "JetBrains Mono", ui-monospace, monospace; --display-weight: 680; --display-stretch: 115%; --tracking-display: -0.015em;
 }
 :root {
   --bg: var(--color-paper); --panel: var(--color-side); --card: var(--color-paper-2); --card2: var(--color-paper-3);
@@ -40,16 +44,16 @@ body { font-family: var(--font-body); background: var(--color-paper); color: var
 /* the shell: a second neutral for the sidebar, the wordmark in the display face, lowercase nav */
 .side { background: var(--color-side); border-right: var(--rule-hair) solid var(--color-rule); }
 .logo svg rect { fill: var(--color-paper-2); } .logo svg path:first-of-type { fill: var(--color-ink); }   /* the mark: a white play cut by a blue line (its stroke colours are in the SVG) */
-.logo { font-family: var(--font-display); font-weight: var(--display-weight); font-size: 1.35rem; letter-spacing: var(--tracking-display); }
+.logo { font-family: var(--font-display); font-weight: var(--display-weight); font-stretch: var(--display-stretch); font-size: 1.3rem; letter-spacing: var(--tracking-display); }
 .nav a { color: var(--color-muted); border-radius: var(--radius-card); transition: background-color var(--dur-micro) var(--ease-out), color var(--dur-micro) var(--ease-out); }
 .nav a:hover { background: var(--color-paper-3); color: var(--color-ink); }
-.nav a.on { background: var(--color-paper-3); color: var(--color-ink); box-shadow: inset 2px 0 0 var(--color-accent); }
+.nav a.on { background: var(--color-paper-3); color: var(--color-ink); }
 .nav .count { background: var(--accent-bg); color: var(--color-accent); font-family: var(--font-outlier); font-size: var(--text-xs); }
 .nav .count.newout { background: var(--green-bg); color: var(--color-live); }
 .side .live { border-top-color: var(--color-rule); font-family: var(--font-outlier); font-size: var(--text-xs); }
 
-/* page heads in Instrument Serif, lowercase; section heads stay the body face so dense pages keep their rhythm */
-.page:not(.cw) > h1, .page:not(.cw) > .row > h1, .page:not(.cw) h1:first-child { font-family: var(--font-display); font-weight: var(--display-weight); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.05; }
+/* page heads in the display face, a little wide; section heads stay the body face so dense pages keep their rhythm */
+.page:not(.cw) > h1, .page:not(.cw) > .row > h1, .page:not(.cw) h1:first-child { font-family: var(--font-display); font-weight: var(--display-weight); font-stretch: var(--display-stretch); font-size: var(--text-3xl); letter-spacing: var(--tracking-display); line-height: 1.05; }
 h2 { font-weight: 500; }
 
 /* controls: hairline pills, one brass primary */
