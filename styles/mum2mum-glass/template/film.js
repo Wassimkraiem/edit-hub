@@ -48,15 +48,17 @@
     const rim = g.createLinearGradient(x, y, x + w * .4, y + h); rim.addColorStop(0, 'rgba(255,255,255,.95)'); rim.addColorStop(.5, 'rgba(255,255,255,.35)'); rim.addColorStop(1, 'rgba(255,255,255,.7)');
     g.save(); rr(x + 1, y + 1, w - 2, h - 2, r); g.strokeStyle = rim; g.lineWidth = 2.5; g.stroke(); g.restore();
   }
-  // a right-to-left line in segments [[text, colour]], centred on cx; Latin and digits in Fraunces
+  const arabic = s => /[\u0600-\u06FF]/.test(s); // a line with any Arabic runs right to left, any other left to right
+  // a line in segments [[text, colour]], centred on cx; Latin and digits in Fraunces
   // brand.json writes a line as plain text, with *stars* round the words in sage
   const segs = s => s.split('*').map((x, i) => [x, i % 2 ? C.sage : C.ink]).filter(([x]) => x);
   const fit = (sg, size, max = 940) => Math.min(size, size * max / sg.reduce((a, [s]) => a + width(s, size), 0)); // long lines shrink, never leave the frame
   function line(segs, cx, y, size, wt = 700) {
     const fontOf = s => /[A-Za-z0-9@]/.test(s) ? `600 ${size * .92}px ${SERIF}` : `${wt} ${size}px ${AR}`;
-    g.save(); g.textBaseline = 'alphabetic'; g.direction = 'rtl'; g.textAlign = 'right';
+    const rtl = segs.some(([s]) => arabic(s)), d = rtl ? -1 : 1;
+    g.save(); g.textBaseline = 'alphabetic'; g.direction = rtl ? 'rtl' : 'ltr'; g.textAlign = rtl ? 'right' : 'left';
     const ws = segs.map(([s]) => { g.font = fontOf(s); return g.measureText(s).width; }), tot = ws.reduce((a, b) => a + b, 0);
-    let x = cx + tot / 2; segs.forEach(([s, c], i) => { g.font = fontOf(s); g.direction = /^[0-9 @A-Za-z]+$/.test(s.trim()) ? 'ltr' : 'rtl'; g.fillStyle = c; g.fillText(s, x, y); x -= ws[i]; }); // numbers read left to right
+    let x = cx - d * tot / 2; segs.forEach(([s, c], i) => { g.font = fontOf(s); g.direction = !rtl || /^[0-9 @A-Za-z]+$/.test(s.trim()) ? 'ltr' : 'rtl'; g.fillStyle = c; g.fillText(s, x, y); x += d * ws[i]; }); // numbers read left to right
     g.restore(); return tot;
   }
   const width = (s, size, wt = 700) => { g.save(); g.font = /[A-Za-z0-9@]/.test(s) ? `600 ${size * .92}px ${SERIF}` : `${wt} ${size}px ${AR}`; const w = g.measureText(s).width; g.restore(); return w; };
@@ -108,15 +110,15 @@
     const z = (.9 + .1 * k) * Math.min(1, 980 / (ws.reduce((a, w) => a + w + sp, -sp) + 110));
     g.translate(W / 2, CY); g.scale(z, z); g.translate(-W / 2, -CY);
     glass(bgDraw, W / 2 - pw / 2, CY - h / 2, pw, h, h / 2);
-    let x = W / 2 + tot / 2;
+    const rtl = ph.some(([w]) => arabic(w)), d = rtl ? -1 : 1; let x = W / 2 - d * tot / 2;
     ph.forEach(([w, ws0, acc], j) => {
       const q = qs[j];
       if (q > 0) {
         g.save(); g.globalAlpha *= q; g.filter = `blur(${(1 - q) * 10}px)`; g.font = capFont(w); g.textBaseline = 'middle';
-        g.direction = /^[A-Za-z0-9]+$/.test(w) ? 'ltr' : 'rtl'; g.textAlign = 'right'; g.fillStyle = acc ? C.sage : C.ink;
+        g.direction = !rtl || /^[A-Za-z0-9]+$/.test(w) ? 'ltr' : 'rtl'; g.textAlign = rtl ? 'right' : 'left'; g.fillStyle = acc ? C.sage : C.ink;
         g.fillText(w, x, CY + 6 + (1 - ease(q)) * 22); g.restore();
       }
-      x -= (ws[j] + sp) * ease(q);
+      x += d * (ws[j] + sp) * ease(q);
     });
     g.restore();
   }
