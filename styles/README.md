@@ -11,4 +11,4 @@ One folder per look. When the user names a style, or asks which ones exist, use 
 | `morph` | matte blue, big titles, one orange accent, every shape turns into the next | short talks with one idea per beat, 9:16 | Python |
 
 All of them follow the Edit Hub skill: cut, edit, sound, render, with a stop for the user after each. `transcribe.py` writes the
-word times (`python -m pip install faster-whisper numpy`).
+word times (`python -m pip install faster-whisper numpy`). On a Mac the command is `python3`.

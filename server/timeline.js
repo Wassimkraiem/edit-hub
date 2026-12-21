@@ -9,6 +9,7 @@ import { HUB_DIR, readJson, writeJson, run } from './util.js';
 import { readMeta } from './legacy.js';
 import { sourcePath, wordsOf, saveWord } from './roughcut.js';
 import { applySound, needsSound } from './sound.js';
+import { python } from './config.js';
 
 export const FILE = 'timeline.json', PAGE_FILE = 'timeline.js', KEEP = 50;
 const bad = (msg, code = 400) => Object.assign(new Error(msg), { code });
@@ -156,8 +157,9 @@ export function buildCmd(p) {
 const builds = new Map();   // film folder → { state: running|done|failed, at, error, again }
 // After the film's own build (or without one), Edit Hub puts the user's volumes, added sounds and noise reduction back
 // on the new mix: the film's script writes it without them.
-export function startBuild(p, runner = run) {
+export function startBuild(p, runner = run, platform = process.platform) {
   const cmd = buildCmd(p), sound = needsSound(p); if (!cmd && !sound) return null;
+  if (cmd && cmd[0] !== 'node' && platform !== 'win32') cmd[0] = python();   // macOS and Linux often have no `python`
   const cur = builds.get(p.path);
   if (cur?.state === 'running') { cur.again = true; return cur; }   // one at a time; the newest timeline is built after it
   const b = { state: 'running', at: Date.now(), error: null, again: false };
@@ -165,7 +167,7 @@ export function startBuild(p, runner = run) {
   b.done = (cmd ? runner(cmd[0], cmd[1], { cwd: p.path, timeout: 5 * 60000 }) : Promise.resolve({ code: 0 })).then(async r => {
     if (r.code === 0 && needsSound(p)) try { await applySound(p); } catch (e) { r = { code: 1, stderr: e.message }; }
     b.state = r.code === 0 ? 'done' : 'failed'; b.error = r.code === 0 ? null : (r.stderr || r.stdout).trim().split('\n').slice(-6).join('\n'); b.at = Date.now();
-    if (b.again) return startBuild(p, runner).done;
+    if (b.again) return startBuild(p, runner, platform).done;
   });
   return b;
 }

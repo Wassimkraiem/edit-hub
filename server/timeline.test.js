@@ -65,6 +65,14 @@ test('builds run one at a time; a save during a build queues one more', async ()
   assert.equal(read(p).build.state, 'failed'); assert.equal(read(p).build.error, 'boom');
 });
 
+test('on a Mac the sound build runs with the Python the hub uses, not a missing `python`', () => {
+  const p = film({ sound: { build: ['python', 'make_audio.py'] } }), calls = [], old = process.env.VIDEOHUB_PYTHON;
+  process.env.VIDEOHUB_PYTHON = 'python3';
+  try { startBuild({ ...p, path: p.path + path.sep }, cmd => { calls.push(cmd); return new Promise(() => { }); }, 'darwin'); }
+  finally { if (old === undefined) delete process.env.VIDEOHUB_PYTHON; else process.env.VIDEOHUB_PYTHON = old; }
+  assert.deepEqual(calls, ['python3']);
+});
+
 test('captions: read with the timeline, saved after a check, the old file kept in history', () => {
   const p = film(); fs.writeFileSync(path.join(dir, 'c.json'), JSON.stringify([[['hi', 1], ['you', 1.5, 1]]]));
   assert.deepEqual(read(p).captions, [[['hi', 1], ['you', 1.5, 1]]]);

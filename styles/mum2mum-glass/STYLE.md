@@ -50,6 +50,8 @@ language, in simple words: they may never have edited a video.
 - The voice leads: music and effects stay under it. You cannot hear the mix: say so and ask the user to listen.
 
 ## Problems
+- On a Mac the command is `python3`, not `python`, everywhere in this guide. "externally-managed-environment" there means
+  Homebrew's Python: install 3.12 from python.org and open a new terminal.
 - `python` not found, or no `faster_whisper` / `numpy`: `python -m pip install faster-whisper numpy`. The first transcription
   downloads a model of about 3 GB; on a PC without a strong graphics card it takes several times the length of the clip.
 - The cut is over 100 s: shorten it with the user, or make two films.

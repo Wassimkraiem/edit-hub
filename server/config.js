@@ -119,6 +119,8 @@ function normalise(c, port) {
   c.render = { ...r, encoder: ENCODERS.includes(r.encoder) ? r.encoder : 'auto' };
   return c;
 }
+// the Python the hub runs: the one chosen for the voice input, else the system's (a Mac has only `python3`)
+export const python = () => config().voice?.python || process.env.VIDEOHUB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 export function saveConfig(patch) {
   const prev = config(); if (!patch || typeof patch !== 'object' || Array.isArray(patch)) patch = {};
   if ('roots' in patch && !Array.isArray(patch.roots)) { const { roots, ...rest } = patch; patch = rest; }   // not a list: keep the folders there are

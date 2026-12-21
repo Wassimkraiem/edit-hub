@@ -3,6 +3,7 @@
 words.json is a transcript: {"words": [{"t", "s", "e"}]} or [[start, end, "word"], ...]. Without it there are no captions."""
 import json, shutil, subprocess, sys
 from pathlib import Path
+import hdr as hdr_table
 
 if len(sys.argv) < 3: sys.exit(__doc__)
 sys.stdout.reconfigure(encoding='utf-8')
@@ -29,7 +30,8 @@ page = out / 'index.html'; page.write_text(page.read_text(encoding='utf-8').repl
 
 # frames fill 9:16. Colours: HD video is bt709 (read as bt601 it turns green); iPhone and Samsung HDR is brought to normal range
 hdr = video.get('color_transfer') in ('arib-std-b67', 'smpte2084')
-tone = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p,' if hdr else ''
+if hdr: hdr_table.cube(out / 'hdr.cube', video['color_transfer'])
+tone = 'scale=in_color_matrix=bt2020,format=gbrp10le,lut3d=hdr.cube,scale=out_color_matrix=bt709:out_range=tv,format=yuv420p,' if hdr else ''  # ffmpeg runs in the film folder
 matrix = ':in_color_matrix=bt709' if hdr or video.get('color_space', 'unknown') in ('bt709', 'unknown') and min(video['width'], video['height']) >= 720 else ''
 vf = f'{tone}fps=30,scale=1080:1920:force_original_aspect_ratio=increase{matrix},crop=1080:1920'
 if sound: subprocess.run(['ffmpeg', '-v', 'error', '-i', str(clip), '-vn', '-af', 'highpass=f=80,loudnorm=I=-16:TP=-2', '-ac', '1', '-ar', '44100', str(out / 'audio' / 'voice.wav')], check=True)

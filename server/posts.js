@@ -7,7 +7,7 @@ import { brandOf, crewDirOf } from './posts-brand.js';
 import { recyclePaths } from './janitor.js';
 import { NOTE_STATUSES } from './legacy.js';
 import { readJson, writeJson, now, run } from './util.js';
-import { python } from './requirements.js';
+import { python } from './config.js';
 
 const bad = m => Object.assign(new Error(m), { code: 400 });
 const EXTS = ['.png', '.jpg', '.jpeg', '.webp'], MAX_PHOTO = 25 * 1024 * 1024;
