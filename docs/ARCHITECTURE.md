@@ -35,7 +35,7 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 | `server/tweaks.js`, `sound.js`, `vhsound.mjs`, `soundedit.js`, `sfxlib.mjs`, `edit2d.js` | The film's `tweaks.json` (one writer), mix rebuilds, added sound clips, ready-made effects, 2D layers. |
 | `server/example.js` | First-run helper that copies `examples/hello-film` into the films folder. |
 | `server/thumbstudio/` | Thumbnail Studio: store, schema, templates (`templates/thumbnail`), variants and notes (the selected agent makes the images). |
-| `ui/app.js` | Pages (Projects, project, Renders, Recent renders, Disk, Settings); `ui/review.js` + `ui/review/*` the review editor; `ui/thumbstudio/*`. |
+| `ui/app.js` | Pages (Projects, project, Renders, Recent renders, Disk, Settings); `ui/editor-page.js` the one Edit page (`#/editor/<id>[/<video>]`: timeline film, film without tracks, rendered video, and the rough cut through `ui/roughcut-page.js`), with `ui/timeline-edit.js` (pure timeline edits), `ui/editor-notes.js` (drawing and notes), `ui/handover.js` ("Continue in another chat"); `ui/review.js` is the old review editor, no longer reachable, `ui/review/*` modules are shared with the Edit page; `ui/thumbstudio/*`. |
 | `engine-hooks/` | Page-side hooks for the scene editor (`vhtweaks.js`) and 2D layers (`vh2d.js`) that engines can include. |
 
 ## Things that matter when changing the code

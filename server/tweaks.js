@@ -60,6 +60,7 @@ export function mergeTweaks(old, body, { cleanAudio, cleanItems, cleanActors } =
   if ('items2d' in b && cleanItems) out.items2d = cleanItems(b.items2d);
   if ('actors2d' in b && cleanActors) out.actors2d = cleanActors(b.actors2d);
   if ('audio' in b && cleanAudio) out.audio = cleanAudio(b.audio);
+  if ('noise' in b) { const n = Math.max(0, Math.min(2, Math.round(+b.noise) || 0)); if (n) out.noise = n; else delete out.noise; }   // voice noise reduction: 1 light, 2 strong
   for (const k of ['items2d', 'actors2d']) if (Array.isArray(out[k]) ? !out[k].length : out[k] && !Object.keys(out[k]).length) delete out[k];
   return out;
 }

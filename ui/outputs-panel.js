@@ -31,7 +31,7 @@ export function outputActions(it, { compact = false, seen = async it => {
     }, 'primary');
     button('Show in folder', () => api('/api/open', { method: 'POST', body: { path: it.file, how: 'folder' } }));
     if (!compact && it.projectId && it.rel) button('Review in Edit Hub', () => {
-      location.hash = '#/review/' + it.projectId + '/' + encodeURIComponent(it.rel);
+      location.hash = '#/editor/' + it.projectId + '/' + encodeURIComponent(it.rel);
     }, 'ghost');
   }
   if (!compact && it.file) button('Copy path', async () => {

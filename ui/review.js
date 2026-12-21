@@ -1,4 +1,4 @@
-import { agentName } from './agent.js';
+import { agentName, crewOn } from './agent.js';
 // Review studio v2: always-visible tools, a real transport bar, timeline with strip + waveform,
 // zoom/pan, compare (side / wipe / difference), review copy for instant frame stepping.
 import { h, api, toast, TC, DUR, AGO, onHubEvent, openFolder } from './app.js';
@@ -142,6 +142,9 @@ export async function reviewPage(page, id, relArg = '') {
   // ---------- layout
   const backA = h('a', { href: '#/', class: 'muted', title: 'Projects' }, '← ' + p.title);
   const infoBtn = h('button', { class: 'ghost', title: 'Project page: videos, disk, notes list, render history', onclick: () => { location.hash = '#/p/' + id; } }, 'ℹ Project');
+  // films on a timeline: straight to the Editor (cut, trim, move clips; fix captions)
+  const editBtn = h('button', { class: 'primary', hidden: true, title: 'Cut, trim and move the face, voice and animations; fix the captions', onclick: () => { location.hash = '#/editor/' + id; } }, '✂ Edit');
+  api(`/api/project/${id}/timeline`).then(t => { if (t && !t.none && t.timeline) editBtn.hidden = false; }).catch(() => { });
   const fileSel = h('select', { onchange: e => { location.hash = `#/review/${id}/${encodeURIComponent(e.target.value)}`; } }, liveMode ? h('option', { value: '~live', selected: true }, '● Live preview (from code, no render)') : null, vids.map(o => h('option', { value: o.rel, selected: o === cur }, `${o.rel} · ${DUR(o.dur)} · ${AGO(o.mtime)}`)));
   // the live preview is always one pick away in the file menu (watching a render, the newer code was hard to find)
   if (!liveMode) api(`/api/project/${id}/live?probe=1`).then(li => { if (li?.ok) fileSel.prepend(h('option', { value: '~live' }, '● Live preview (from code, no render)')); }).catch(() => { });   // live in the file menu
@@ -174,7 +177,7 @@ export async function reviewPage(page, id, relArg = '') {
   pri(6, liveRefreshBtn); pri(5, cmpSel); pri(5, modeSeg); pri(4, changedBtn); pri(3, thumbBtn);
   pri(2, folderBtn); pri(2, infoBtn); pri(2, fileBtn); pri(1, proxyPill);
   const edLabel = pri(3, h('span', { class: 'rv2-glabel', hidden: !liveMode }, 'Edit'));
-  const top = h('div', { class: 'rv2-top' }, menuBtn, backA, fileSel, cmpSel, modeSeg, changedBtn, h('span', { class: 'spacer' }), edLabel, thumbBtn, liveRefreshBtn, folderBtn, infoBtn, fileBtn, proxyPill, helpBtn, moreBtn, renderBtn?.el);
+  const top = h('div', { class: 'rv2-top' }, menuBtn, backA, fileSel, cmpSel, modeSeg, changedBtn, h('span', { class: 'spacer' }), edLabel, editBtn, thumbBtn, liveRefreshBtn, folderBtn, infoBtn, fileBtn, proxyPill, helpBtn, moreBtn, renderBtn?.el);
 
   // tools
   const toolBtns = {};
@@ -296,7 +299,8 @@ export async function reviewPage(page, id, relArg = '') {
   // local addition: the Crew's Director (the same live Claude Code terminal as the Crew page) as a tab here
   const directorHost = h('div', { class: 'rv2-director' });
   let filmConv;   // the id of the conversation that launched this film (looked up once)
-  side = createSidePanel({ tabs: [{ id: 'notes', label: '📝 Notes', el: notesPanel.el }, { id: 'director', label: 'Director', el: directorHost }, { id: 'sounds', label: '🎵 Sounds', el: soundsHost }, { id: 'clip', label: '🎚 Selected sound', el: clipHost }], foot: nfoot, onShow: t => t === 'director' && openFilmConversation() });
+  const crew = await crewOn;   // local addition: no Director tab when the crew is off
+  side = createSidePanel({ tabs: [{ id: 'notes', label: '📝 Notes', el: notesPanel.el }, ...(crew ? [{ id: 'director', label: 'Director', el: directorHost }] : []), { id: 'sounds', label: '🎵 Sounds', el: soundsHost }, { id: 'clip', label: '🎚 Selected sound', el: clipHost }], foot: nfoot, onShow: t => t === 'director' && openFilmConversation() });
   // the Director tab opens the conversation that launched this film (never switching away from one that is working)
   async function openFilmConversation() {
     try {

@@ -58,20 +58,25 @@ export function replaceFile(tmp, file) {
   fs.writeFileSync(file, fs.readFileSync(tmp)); fs.unlinkSync(tmp);
 }
 
+// p of a mix P = p·(vo + music + sfx), from P's correlation with its stems
+export function stemScale(P, { music: M, sfx: S }) {
+  let num = 0, den = 0; const n = P.ch[0].length;
+  P.ch.forEach((p, c) => { const m = M.ch[Math.min(c, M.ch.length - 1)], s = S.ch[Math.min(c, S.ch.length - 1)];
+    for (let i = 0; i < n; i += 7) { const q = (m[i] || 0) + (s[i] || 0); num += p[i] * q; den += q * q; } });
+  const pk = den > 1e-9 ? num / den : 1;
+  return !(pk > 0.3 && pk < 1.05) || Math.abs(pk - 1) < 0.01 ? 1 : pk;
+}
 // the mix with the levels on: from the untouched mix P and (when there) its music / sfx stems. The mix of a
 // spotlight score is p·(vo + music + sfx) (p < 1 only when it was turned down to a 0.95 peak), so
 // vo = P/p − music − sfx and p comes from P's correlation with the stems (the voice is independent of them).
-export function remix(P, stems, entries) {
+export function remix(P, stems, entries, scale = null) {
   const g = { music: soundEnv(entries, 'music'), sfx: soundEnv(entries, 'sfx'), vo: soundEnv(entries, 'vo'), all: soundEnv(entries, 'all') };
   const sr = P.sr, n = P.ch[0].length, nc = P.ch.length, out = P.ch.map((c) => new Float32Array(c));
   const M = stems?.music, S = stems?.sfx;
   const useStems = M && S && M.sr === sr && S.sr === sr && M.ch[0].length >= n * 0.98 && S.ch[0].length >= n * 0.98 && (g.music || g.sfx || g.vo);
   let note = 'overall level';
   if (useStems) {
-    let num = 0, den = 0;
-    for (let c = 0; c < nc; c++) { const m = M.ch[Math.min(c, M.ch.length - 1)], s = S.ch[Math.min(c, S.ch.length - 1)], p = P.ch[c];
-      for (let i = 0; i < n; i += 7) { const q = (m[i] || 0) + (s[i] || 0); num += p[i] * q; den += q * q; } }
-    let pk = den > 1e-9 ? num / den : 1; if (!(pk > 0.3 && pk < 1.05)) pk = 1; if (Math.abs(pk - 1) < 0.01) pk = 1;
+    const pk = scale ?? stemScale(P, stems);
     let peak = 0;
     for (let c = 0; c < nc; c++) {
       const m = M.ch[Math.min(c, M.ch.length - 1)], s = S.ch[Math.min(c, S.ch.length - 1)], p = P.ch[c], o = out[c];

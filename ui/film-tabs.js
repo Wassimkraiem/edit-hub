@@ -8,10 +8,10 @@ const save = t => { try { localStorage.setItem(KEY, JSON.stringify(t)); } catch 
 let titles = null;   // project id → title, fetched once
 const titleOf = id => (titles ||= api('/api/projects').then(j => Object.fromEntries((j.projects || j).map(p => [p.id, p.title]))).catch(() => ({}))).then(m => m[id] || id);
 
-// the bar for the page being shown: a review page opens (or updates) its film's tab
+// the bar for the page being shown: an Edit page opens (or updates) its film's tab
 export function tabsBar(name, args) {
   let tabs = load();
-  const cur = name === 'review' && /^[0-9a-f]{12}$/.test(args[0] || '') ? args[0] : null;
+  const cur = name === 'editor' && /^[0-9a-f]{12}$/.test(args[0] || '') ? args[0] : null;
   if (cur) {
     const t = tabs.find(x => x.id === cur);
     if (t) t.hash = location.hash; else tabs.push({ id: cur, hash: location.hash });

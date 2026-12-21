@@ -1,7 +1,6 @@
 import { trashName, setSystemCapabilities, sameFolder } from './system.js';
-import { agentName, setAgentName } from './agent.js';
+import { agentName, setAgentName, setCrew } from './agent.js';
 // Edit Hub UI: hash router + pages. No build step.
-import { reviewPage } from './review.js';
 import { outputsPanel, outputActions } from './outputs-panel.js';
 import { activeRenders, elapsedSeconds, timeText, remainingText } from './render-status.js';
 import { thumbnailStudioPage } from './thumbstudio/page.js';
@@ -9,7 +8,7 @@ import { crewPage } from './crew-page.js';   // local addition: the Crew page
 import { scriptsPage } from './scripts-page.js';   // local addition: the Scripts page
 import { welcomePage } from './welcome.js';   // the first-run steps
 import { postsPage } from './posts-page.js';   // brand posts
-import { roughcutPage } from './roughcut-page.js';   // rough cut: fix the agent's cut of the recordings
+import { editorPage } from './editor-page.js';       // the Edit page: every film is watched, edited by hand and noted there
 import { phonePage, loginPage, approvalsPage } from './phone-page.js';   // local addition: phone access
 import { tabsBar } from './film-tabs.js';   // local addition: open films as tabs
 import { NOTE_STATUS_LABEL, NOTE_KIND_LABEL, PROJECT_STATUS_LABEL, THUMB_STATUS_LABEL } from './values.js';
@@ -69,7 +68,7 @@ es.addEventListener('open', () => { clearTimeout(downTimer); downTimer = null; i
 // no pop-up messages for things the user did not just do: lists and badges update silently
 let userScan = false, uiVersion = null, reloadPending = false;
 export const markUserScan = () => { userScan = true; };
-const busyWriting = () => !!document.querySelector('.composer, .rv2-composer, .rv2-drafts:not([hidden]), .nc textarea, .textin:not([hidden])');
+const busyWriting = () => !!document.querySelector('.composer, .rv2-composer, .rv2-drafts:not([hidden]), .nc textarea, .ed-unsaved, .ed input[dir=auto]:focus, .ed-text:focus');
 function reloadWhenIdle() {
   if (busyWriting()) { reloadPending = true; return; }   // never lose a note being written
   location.reload();
@@ -155,11 +154,12 @@ function updateLive() {
 }
 
 // ---------- router
-const pages = { welcome: welcomePage, outputs: outputsPage, projects: projectsPage, p: projectPage, review: reviewPage, renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, posts: postsPage, roughcut: roughcutPage, skills: skillsPage, crew: crewPage, scripts: scriptsPage, phone: phonePage, approvals: approvalsPage };
-// phone tab bar (phone.css): the four things used on the move stay in the bar; More opens the rest as a sheet
-for (const k of ['crew', 'projects', 'renders', 'approvals']) document.querySelector(`[data-nav="${k}"]`)?.classList.add('tab');
-document.querySelector('.nav')?.append(h('span', { class: 'nav-break', 'aria-hidden': 'true' }), h('a', { href: '#', class: 'nav-more', 'aria-expanded': 'false', onclick: e => { e.preventDefault(); const s = document.querySelector('.side'); s.classList.toggle('open'); e.currentTarget.setAttribute('aria-expanded', String(s.classList.contains('open'))); } }, 'More'));
-window.addEventListener('hashchange', () => document.querySelector('.side')?.classList.remove('open'));
+const pages = { welcome: welcomePage, outputs: outputsPage, projects: projectsPage, p: projectPage, review: (page, id, file) => void location.replace(`#/editor/${id}${file && file !== '~live' ? '/' + encodeURIComponent(file.split('?')[0]) : ''}`), renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, posts: postsPage, roughcut: async (page, id) => void location.replace(`#/editor/${id}${(await api(`/api/project/${id}/timeline`).catch(() => ({ none: true }))).none ? '/~cut' : ''}`), editor: editorPage, storyboard: (page, id) => { page.append(h('iframe', { src: `/sb/storyboard.html?p=${encodeURIComponent(id)}`, title: 'Storyboard', style: { width: '100%', height: 'calc(100vh - 70px)', border: '0', display: 'block' } })); }, skills: skillsPage, crew: crewPage, scripts: scriptsPage, phone: phonePage, approvals: approvalsPage };
+// the menu is Edit and Settings; More shows the rest (on a phone: as a sheet above the tab bar, phone.css)
+for (const k of ['projects', 'approvals', 'settings']) document.querySelector(`[data-nav="${k}"]`)?.classList.add('tab');
+document.querySelector('.nav')?.append(h('span', { class: 'nav-break', 'aria-hidden': 'true' }));
+document.querySelector('.nav-more')?.addEventListener('click', e => { e.preventDefault(); e.currentTarget.setAttribute('aria-expanded', String(document.querySelector('.side').classList.toggle('open'))); });
+window.addEventListener('hashchange', () => { document.querySelector('.side')?.classList.remove('open'); document.querySelector('.nav-more')?.setAttribute('aria-expanded', 'false'); });
 // on a phone (Edit Hub's Tailscale address): sign in first; an invited person sees only their films and approvals
 const me = api('/api/remote/me').catch(() => ({ remote: false }));
 me.then(m => {
@@ -177,7 +177,7 @@ async function render() {
   const m = await me;
   let [name = 'projects', ...args] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
   if (m.remote && !m.person) { name = 'login'; args = []; }
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (name === 'p' || name === 'review' || name === 'roughcut' ? 'projects' : name)));
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (['p', 'editor', 'storyboard'].includes(name) ? 'projects' : name)));
   if (cleanup) { try { cleanup(); } catch { } cleanup = null; }
   const main = $('#main'); main.innerHTML = '';
   const page = h('div', { class: 'page' }); main.append(tabsBar(name, args), page);
@@ -185,7 +185,7 @@ async function render() {
   catch (e) { page.append(h('div', { class: 'empty' }, 'Error: ' + e.message)); }
 }
 // first run: a new install opens the welcome steps (requirements, style, brand, crew) until they are done once
-const agentReady = api('/api/config').then(c => { setAgentName(c.agentName); setSystemCapabilities(c.capabilities); if (!c.onboarded && !location.hash.replace(/^#\/?/, '')) location.hash = '#/welcome'; }).catch(() => {});
+const agentReady = api('/api/config').then(c => { setCrew(c.crew); setAgentName(c.agentName); setSystemCapabilities(c.capabilities); if (!c.onboarded && !location.hash.replace(/^#\/?/, '')) location.hash = '#/welcome'; }).catch(() => { setCrew(false); });
 window.addEventListener('hashchange', render);
 render();
 
@@ -232,14 +232,14 @@ function renderSpeedControl(c) {
 const state ={ q: '', status: '', family: '', root: '', sort: 'updated' };
 async function projectsPage(page) {
   const recent = outputsPanel({ compact: true });
-  page.append(h('div', { class: 'row' }, h('h1', {}, 'Projects'), h('span', { class: 'spacer' }),
+  page.append(h('div', { class: 'row' }, h('h1', {}, 'Your videos'), h('span', { class: 'spacer' }),
     h('button', { onclick: async () => { markUserScan(); await api('/api/scan', { method: 'POST' }); toast('Scan started…'); } }, 'Rescan')), recent.el);
   const data = await api('/api/projects');
   const ps = data.projects;
   const total = ps.reduce((s, p) => s + (p.sizes?.total || 0), 0);
   const open = ps.reduce((s, p) => s + (p.notesOpen || 0), 0);
   const tiles = h('div', { class: 'tiles' },
-    tile('Projects', ps.length),
+    tile('Videos', ps.length),
     tile('Total size', GB(total)),
     tile('Render leftovers', h('span', { id: 'cleanTile', title: 'Space recoverable with safe cleanup (Disk page)' }, '…'), () => location.hash = '#/disk'),
     tile('Open notes', open),
@@ -303,8 +303,6 @@ function projectCard(p) {
         ),
       h('div', { class: 'cardfoot' },
         h('span', { class: 'dim' }, p.notesTotal ? `${p.notesTotal} notes` : ''),
-        p.live ? h('button', { class: 'ghost cardlink', onclick: e => { e.stopPropagation(); openProject(p); } }, 'Live code') : null,
-        p.latest ? h('button', { class: 'ghost cardlink', title: 'Latest saved MP4; may differ from the live code', onclick: e => { e.stopPropagation(); location.hash = `#/review/${p.id}/${encodeURIComponent(p.latest)}`; } }, 'Latest MP4') : null,
         h('span', { class: 'spacer' }),
         h('button', { class: 'cardbtn', title: 'Open folder in file manager', onclick: e => { e.stopPropagation(); openFolder(p.id); } }, '📂'),
         h('button', { class: 'cardbtn', title: `Remove project… (from the list or to the ${trashName()})`, onclick: e => { e.stopPropagation(); removeProject(p, () => render()); } }, '🗑')),
@@ -312,13 +310,8 @@ function projectCard(p) {
     ));
 }
 
-// a project opens where the work happens: its live preview, else its newest video, else the project page
-async function openProject(p) {
-  const li = await api(`/api/project/${p.id}/live?probe=1`).catch(() => null);
-  if (li?.ok) location.hash = `#/review/${p.id}/~live`;
-  else if (p.outputsCount && p.latest) location.hash = `#/review/${p.id}/${encodeURIComponent(p.latest)}`;
-  else location.hash = '#/p/' + p.id;
-}
+// a project opens on the Edit page: the film itself, else its newest video, else its rough cut
+function openProject(p) { location.hash = '#/editor/' + p.id; }
 // "Remove": hide it from the list (no file touched, restore from Settings) or send its folder to the system Trash
 export async function removeProject(p, after) {
   let mode = 'hide';
@@ -357,19 +350,12 @@ async function openProjectThumbnail(p) {
 
 async function projectPage(page, id) {
   const p = await api('/api/project/' + id);
-  const latest = p.outputs.find(o => o.rel === p.latest);
-  // live preview: watch the film from its code, no render (shown only when the film page supports it)
-  const liveBtn = h('button', { hidden: true, title: `The film plays from its code and refreshes automatically when ${agentName()} updates it`, onclick: () => location.hash = `#/review/${id}/~live` }, "▶ Live preview (no render)");
-  const cutBtn = h('button', { hidden: true, title: 'Fix the cut of the raw recordings on a timeline', onclick: () => location.hash = `#/roughcut/${id}` }, '✂ Rough cut');
-  api(`/api/project/${id}/roughcut`).then(rc => { if (!rc?.none) cutBtn.hidden = false; }).catch(() => { });
-  api(`/api/project/${id}/live?probe=1`).then(li => { if (li?.ok) { liveBtn.hidden = false; liveBtn.classList.add('primary'); /* always prominent: the code is usually newer than the last render */ } }).catch(() => { });
   const statusSel = h('select', { onchange: async e => { await api(`/api/project/${id}/meta`, { method: 'POST', body: { status: e.target.value } }); toast('Status saved'); } },
     (STATUSES.includes(p.status) ? STATUSES : [p.status, ...STATUSES]).map(s => h('option', { value: s, selected: s === p.status }, PROJECT_STATUS_LABEL[s] || s)));
   page.append(
-    h('div', { class: 'sub' }, h('a', { href: '#/' }, 'Projects'), ' / ', p.label),
+    h('div', { class: 'sub' }, h('a', { href: '#/' }, 'Your videos'), ' / ', p.label),
     h('div', { class: 'row', style: { marginTop: '6px' } }, h('h1', {}, p.title), pill('fam', FAMILY[p.family] || p.family), h('span', { class: 'spacer' }),
-      latest ? h('button', { class: 'primary', onclick: () => location.hash = `#/review/${id}/${encodeURIComponent(latest.rel)}` }, 'Review') : null,
-      cutBtn, liveBtn,
+      h('button', { class: 'primary', onclick: () => openProject(p) }, 'Edit'),
       h('button', { title: 'Thumbnails for this project (Thumbnail Studio)', onclick: () => openProjectThumbnail(p) }, '🖼 Thumbnail'),
       h('button', { title: p.path, onclick: () => openFolder(id) }, '📂 Open folder'),
       h('button', { onclick: async () => { await api(`/api/project/${id}/rescan`, { method: 'POST' }); render(); } }, 'Rescan'),
@@ -397,7 +383,7 @@ async function projectPage(page, id) {
       h('td', {}, pill(o.role, ROLE[o.role] || o.role)),
       h('td', { class: 'num' }, DUR(o.dur)), h('td', { class: 'num muted' }, o.w ? `${o.w}×${o.h} ${Math.round(o.fps)}fps` : '—'),
       h('td', { class: 'num' }, GB(o.size)), h('td', { class: 'num muted' }, AGO(o.mtime)),
-      h('td', { class: 'num' }, h('button', { class: 'ghost', onclick: () => location.hash = `#/review/${id}/${encodeURIComponent(o.rel)}` }, 'Watch / add notes'),
+      h('td', { class: 'num' }, h('button', { class: 'ghost', onclick: () => location.hash = `#/editor/${id}/${encodeURIComponent(o.rel)}` }, 'Watch / add notes'),
         h('button', { class: 'ghost', title: 'Show in folder (file selected)', onclick: () => openFolder(id, o.rel) }, 'Show')))),
   )));
   // disk
@@ -413,9 +399,9 @@ async function projectPage(page, id) {
   page.append(h('div', { class: 'split' },
     h('div', {},
       h('h2', {}, `Notes (${notes.length})`),
-      notes.length ? h('div', { class: 'panel', style: { padding: '4px 6px' } }, h('table', { class: 't' }, notes.slice().reverse().map(n => h('tr', { style: { cursor: 'pointer' }, onclick: () => location.hash = `#/review/${id}/${encodeURIComponent(n.file || p.latest)}?n=${n.id}` },
+      notes.length ? h('div', { class: 'panel', style: { padding: '4px 6px' } }, h('table', { class: 't' }, notes.slice().reverse().map(n => h('tr', { style: { cursor: 'pointer' }, onclick: () => location.hash = `#/editor/${id}${n.file && n.file !== '~live' ? '/' + encodeURIComponent(n.file) : ''}` },
         h('td', { class: 'mono' }, '#' + n.id), h('td', { class: 'mono' }, TC(n.t)), h('td', {}, pill(n.status, NOTE_STATUS_LABEL[n.status] || n.status)), h('td', { class: 'muted' }, NOTE_KIND_LABEL[n.kind] || n.kind), h('td', {}, n.text), h('td', { class: 'num dim' }, AGO(n.createdAt))))))
-        : h('div', { class: 'empty' }, 'No notes yet. Open the video with "Review" to leave a note on a frame.'),
+        : h('div', { class: 'empty' }, 'No notes yet. Open the film with "Edit" to leave a note on a frame.'),
       h('h2', {}, 'Render history'),
       p.history.length ? h('div', { class: 'panel', style: { padding: '4px 6px' } }, h('table', { class: 't' }, p.history.slice(0, 25).map(x => h('tr', {}, h('td', { class: 'num muted' }, x.at.replace('T', ' ').slice(0, 16)), h('td', {}, x.event), h('td', {}, x.session), h('td', { class: 'muted' }, x.detail)))))
         : h('div', { class: 'empty' }, 'No render history for this project.'),
@@ -727,6 +713,9 @@ async function settingsPage(page) {
       h('td', { class: 'num' }, h('button', { onclick: async () => { await api('/api/hidden/restore', { method: 'POST', body: { key: x.key } }); toast(`"${x.name}" restored to the list`); render(); } }, 'Restore')))))));
   const agentIn = h('input', { value: c.agentName || 'Claude', maxlength: '40' });
   page.append(h('h2', {}, 'Agent name'), h('p', { class: 'sub' }, 'The name shown on review and thumbnail buttons.'), agentIn);
+  // local addition: the crew on or off
+  const crewIn = h('input', { type: 'checkbox', checked: !!c.crew });
+  page.append(h('h2', {}, 'Crew'), h('label', { class: 'row', style: { gap: '8px' } }, crewIn, h('span', {}, 'Use the crew (a Director and its agents). Off: every review button goes back to the Claude conversation editing the film.')));
   const roots = c.roots.map(r => ({ ...r }));
   const list = h('div', {});
   const draw = () => {
@@ -780,10 +769,10 @@ async function settingsPage(page) {
     h('div', { class: 'row', style: { marginTop: '20px' } }, h('button', { class: 'primary', onclick: async () => {
       const v = (i) => i.inp.value.trim() || null;
       try {
-        const saved = await api('/api/config', { method: 'POST', body: { agentName: agentIn.value, roots, archiveDir: arch.value.trim(), maxParallelRenders: +par.value,
+        const saved = await api('/api/config', { method: 'POST', body: { agentName: agentIn.value, crew: crewIn.checked, roots, archiveDir: arch.value.trim(), maxParallelRenders: +par.value,
           outputsDir: v(dOut), soundLibDir: v(dSnd), studioDir: v(dStu), skipFolders: skipIn.value.split(',').map(s => s.trim()).filter(Boolean),
           thumbstudio: { ...ts, globalDir: v(dTh) || ts.globalDir, templatesDir: v(dTpl) || ts.templatesDir, styleRefsDir: v(dSty) || ts.styleRefsDir } } });
-        agentIn.value = setAgentName(saved.agentName); toast('Saved, rescanning…');
+        agentIn.value = setAgentName(saved.agentName); setCrew(saved.crew); toast('Saved, rescanning…');
       } catch (err) { toast('Could not save: ' + err.message, true); }
     } }, 'Save')),
   );

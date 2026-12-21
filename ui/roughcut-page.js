@@ -1,17 +1,18 @@
-// Rough cut page (#/roughcut/<project id>): the agent's first cut of the raw recordings on a timeline the user fixes
+// Rough cut, the first stage on the Edit page (#/editor/<project id>, or …/~cut once the film is built): the agent's first cut of the raw recordings on a timeline the user fixes
 // by hand, like a trim in Premiere or CapCut: C cuts at the mouse (twice = selects the piece between), Delete removes
 // it and closes the gap, dragging a clip's edge trims it or pulls back what was cut, dragging a clip moves it or puts
 // it on the other track. V1 = the voice/camera track (gapless), V2 = clips on top (screen recordings). Every change is
 // saved to the film's roughcut.json (server/roughcut.js); the recordings themselves are never touched.
 import { h, api, toast, TC } from './app.js';
-import { sendToDirector } from './agent.js';
+import { sendToAgent } from './agent.js';
+import { handOver } from './handover.js';
 
 const LEFT = 64, RY = 26, L2 = [36, 62], L1 = [112, 118], MIN = 0.1;
 const COLS = ['oklch(62% 0.09 230)', 'oklch(58% 0.12 300)', 'oklch(60% 0.11 160)', 'oklch(62% 0.12 60)', 'oklch(60% 0.12 10)'];
 const dur = c => c.out - c.in;
 const fmt = t => TC(Math.max(0, t));
 
-export async function roughcutPage(page, id) {
+export async function roughcutPage(page, id, { built = false } = {}) {
   page.style.cssText = 'padding:0;max-width:none';
   const [proj, rc] = await Promise.all([api(`/api/project/${id}?lite=1`), api(`/api/project/${id}/roughcut`)]);
   if (rc.none) { page.append(h('div', { class: 'empty' }, `"${proj.title}" has no rough cut yet. Ask the agent to cut the recordings first (it writes roughcut.json).`)); return; }
@@ -45,7 +46,7 @@ export async function roughcutPage(page, id) {
   const statusEl = h('span', { class: 'rc-status' });
   function setStatus(st, note) { status = st; statusEl.textContent = (st === 'approved' ? '✓ approved' : 'in review') + (note ? ' · ' + note : ''); statusEl.classList.toggle('ok', st === 'approved'); }
   const seg = h('div', { class: 'rc-seg' }, ...['before', 'after'].map(v => h('button', { 'data-v': v, class: v === view ? 'on' : '', onclick: () => setView(v) }, v === 'before' ? 'Before' : 'After')));
-  const stage = h('div', { class: 'rc-stage' }), tcEl = h('span', { class: 'rc-tc' }, '0:00.00'), modeEl = h('span', { class: 'rc-mode' }, 'AFTER');
+  const stage = h('div', { class: 'rc-stage' + (rc.h > rc.w ? ' tall' : '') }), tcEl = h('span', { class: 'rc-tc' }, '0:00.00'), modeEl = h('span', { class: 'rc-mode' }, 'AFTER');
   const vids = {};
   for (const k of ids) {
     const v = h('video', { playsinline: true, preload: 'auto', 'data-src': k });
@@ -61,11 +62,11 @@ export async function roughcutPage(page, id) {
     const m = h('div', { class: 'rc-media', title: 'Drag onto the timeline' }, h('i', { style: { background: S[k].col } }), h('b', {}, S[k].name), h('small', {}, `${S[k].dur ? S[k].dur.toFixed(1) + ' s' : ''}${S[k].exists ? '' : ' · file missing'}`));
     m.onpointerdown = e => dragFromBin(e, k); return m;
   }), h('p', {}, 'V2 plays on top of V1; the camera goes to the corner.'));
-  const approveBtn = h('button', { class: 'primary', onclick: approve }, 'Approve rough cut');
+  const approveBtn = h('button', { class: 'primary', onclick: approve }, 'Cut is good → edit it');
   page.append(h('div', { class: 'rc' },
-    h('header', {}, h('h1', {}, 'Rough cut'), h('a', { href: `#/p/${id}`, class: 'rc-film' }, proj.title), seg, statusEl, h('span', { class: 'sp' }),
+    h('header', {}, h('h1', { title: proj.path }, proj.title), h('span', { class: 'rc-film' }, 'Rough cut'), seg, statusEl, h('span', { class: 'sp' }),
       h('button', { onclick: undo, title: 'Ctrl+Z' }, '↶ Undo'), h('button', { onclick: redo, title: 'Ctrl+Shift+Z' }, '↷ Redo'),
-      rc.claude ? h('button', { onclick: () => { snap(); clips = load(rc.claude); sel.clear(); changed(); }, title: "Go back to the agent's first cut (undo brings yours back)" }, 'Agent\'s cut') : null, approveBtn),
+      rc.claude ? h('button', { onclick: () => { snap(); clips = load(rc.claude); sel.clear(); changed(); }, title: "Go back to the agent's first cut (undo brings yours back)" }, 'Agent\'s cut') : null, h('button', { title: 'Go on with this edit in another account, Codex, ChatGPT…', onclick: () => handOver(id) }, 'Continue in another chat'), built ? h('button', { onclick: () => { location.hash = `#/editor/${id}`; } }, 'Open the edit') : null, approveBtn),
     h('div', { class: 'rc-mid' }, bin, h('div', { class: 'rc-preview' }, stage)),
     h('div', { class: 'rc-tlwrap' }, cv, hint),
     h('footer', {}, ...[['C', 'cut at the mouse (twice = select a piece)'], ['Del', 'remove, the gap closes'], ['drag an edge', 'trim / pull back what was cut'], ['drag a clip', 'move / other track'], ['Space', 'play'], ['Ctrl+wheel', 'zoom'], ['wheel', 'scroll'], ['Ctrl+Z', 'undo']].map(([k, t]) => h('span', {}, h('kbd', {}, k), t)))));
@@ -219,10 +220,10 @@ export async function roughcutPage(page, id) {
     approveBtn.disabled = true;
     try {
       clearTimeout(saveTimer); const r = await api(`/api/project/${id}/roughcut/approve`, { method: 'POST', body: editList() }); setStatus('approved', `${fmt(r.length)} long`);
-      const msg = `Edit Hub: rough cut approved on "${proj.title}" (${proj.path}). Read it with hub_roughcut and go on to the storyboard.`;
+      const msg = `Edit Hub: rough cut approved on "${proj.title}" (${proj.path}). Read it with hub_roughcut, then make the edit: put the cut on a timeline (timeline.json), add the animations and the sound effects, and open it with hub_live. No storyboard, no render.`;
       // straight to the Director, then its chat (you see it carry on); only if it cannot take it: the old copy-and-paste
-      try { await sendToDirector(msg); toast('Approved and sent to the Director: it goes on to the storyboard.'); location.hash = '#/crew'; }
-      catch (e) { try { await navigator.clipboard.writeText(msg); toast(`Approved, but the Director did not take it (${e.message}). Message copied: paste it in the Crew chat.`, true); } catch { toast('Approved. Tell the Director: ' + msg, true); } }
+      try { const r = await sendToAgent(id, 'roughcut', msg); toast('Approved. ' + r.line); if (r.to === 'director') location.hash = '#/crew'; }
+      catch (e) { try { await navigator.clipboard.writeText(msg); toast(`Approved, but it could not be sent (${e.message}). Message copied: paste it in your Claude chat.`, true); } catch { toast('Approved. Tell Claude: ' + msg, true); } }
     } catch (e) { toast(e.message, true); } finally { approveBtn.disabled = false; }
   }
 

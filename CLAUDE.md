@@ -13,7 +13,7 @@ Each selected agent gets its own MCP registration, skill and optional marked Vid
 - `server/hub.js`: loopback HTTP/SSE; `scan.js`: catalog; `live.js`: preview; `notes.js`: review; `jobs.js`: queue; `tools.js`, `mcp.js`, `cli.js`: agent tools.
 - `server/guard.js`: built-in render protection; `ramhogs.js`: RAM consumers; `encoders.js`: probed encoder arguments.
 - `server/config.js`, `scripts/init-config.mjs`: workspace and settings; `scripts/agents.mjs`: agent integrations; `scripts/install.mjs`: shared Windows/Unix install/update/uninstall/launch decisions.
-- `ui/app.js`, `ui/review*`, `ui/thumbstudio*`: vanilla browser UI. `engine-hooks/`: page hooks; `examples/hello-film`: example; `templates/new-film`: film starter; `templates/thumbnail`: thumbnail templates.
+- `ui/app.js`, `ui/review*`, `ui/thumbstudio*`: vanilla browser UI. `engine-hooks/`: page hooks; `examples/hello-film`: example; `templates/new-film`: film starter; `styles/`: ready-made looks (`STYLE.md` + starter each, listed in `styles/README.md`; no private data, paths or non-redistributable files: `scripts/styles.test.js`); `templates/thumbnail`: thumbnail templates.
 
 ## Development rules
 - Work on scratch copies and test hubs, never the user's films or another install. Other sessions may be rendering.

@@ -190,6 +190,61 @@ in `engine-hooks/` — `shots`/`cuts` (scene editor: `window.VH_EDIT`), `items2d
 pictures in `vh2d/`). A page that wants these edits in its renders must apply them itself (the hooks show how);
 sound edits are applied by VideoHub when it builds the mix. Never delete or overwrite these keys when editing the film.
 
-### 5.5 Quick checks ("🔍 Scan")
+### 5.5 The timeline (`timeline.json` + `timeline.js`, multi-track films)
+A film on the timeline keeps where every clip sits in `timeline.json`; its code only says what clips look like
+(`docs/MULTITRACK-PLAN.md`). The user changes the file by hand on the
+Edit page, with no agent. The shape:
+
+```jsonc
+{ "v": 1, "fps": 30, "w": 1080, "h": 1920, "dur": 38.67,          // dur optional: else the end of the last clip
+  "sources": { "cam": { "file": "raw/recording.mp4", "dur": 35.669, "words": "words.json", "frames": "frames/" } },
+  "tracks": {
+    "V1": [ { "id": "c1", "src": "cam", "in": 0, "out": 2.467, "at": 0 },                 // a piece of a recording
+            { "id": "c2", "src": "cam", "in": 2.467, "out": 4.283, "at": 2.467, "tr": "zoom" } ],
+    "V2": [ { "id": "k1", "anim": "contact", "at": 29.933, "len": 5.817, "in": 0, "full": true, "tr": "glass" } ],
+    "A1": [ { "id": "a1", "src": "cam", "in": 0, "out": 10.714, "at": 0 } ],             // voice pieces
+    "T1": "auto" },                                                                       // captions from A1
+  "captions": { "words": "captions.src.json" } }
+```
+
+- Times in seconds. `at` = where the clip starts in the film. Recording clips (`src`) play `in`→`out` of the source;
+  animation clips (`anim`, a name the film registers) last `len` and start `in` seconds into the animation.
+- Video tracks `V1`, `V2`, … draw bottom to top; a `full` clip hides the tracks under it. On one track, if two clips
+  overlap, the one that starts later wins; where no video clip plays the frame is black.
+- `tr` on a clip = the move (a name the film registers) that brings it in, centred on its `at`.
+- `link` (optional) names the clip on the other track cut from the same moment (face + voice move together).
+- `id`s are unique in the file. `timeline.js` is the same data as `window.VH_TIMELINE = {…};` so pages opened from disk
+  can load it; whoever writes `timeline.json` rewrites `timeline.js` (`hub_timeline` `set` does both).
+- Recordings are never overwritten: the voice built from `A1` goes to `audio/vo.wav`; `audio/voice.wav` is only read.
+- Once a film has `timeline.json`, its `roughcut.json` is no longer read.
+- **What the user adds by hand** (the helper and the sound build apply it; the film's code does nothing for it):
+  - voice clips (`A1`): `gain` (1 = as recorded), `mute`;
+  - recordings on V tracks: `speed` (2 = twice as fast, only when not linked to a voice clip);
+  - any V clip: `fx` `{ z, z2, x, y, rot, flip, op, fin, fout }` = size, size at its end, place (parts of the frame),
+    turn in degrees, mirror, opacity, fades in seconds;
+  - text clips on a V track: `{ id, text, at, len, x, y, size, color, box, move }`, `x`/`y`/`size` in parts of the frame,
+    `move` = `fade` (default) / `pop` / `slide` / `none`;
+  - added sounds and levels are not here but in `tweaks.json` (`audio.clips`, `sound`, `noise`).
+- `hub_timeline` returns a `rev`; a save that gives an older `rev` back is refused, so the user and the agent never
+  overwrite each other.
+- `VERSION` in `vhtimeline.js`: Edit Hub replaces an untouched older copy in a film when the timeline needs a newer one,
+  and refuses when the film changed its copy. Raise it when the file format grows, and add the old hash to
+  `OLD_HELPERS` in `server/timeline.js`.
+
+**The page** loads `timeline.js`, then `engine-hooks/vhtimeline.js` (copied next to `index.html`), then its code, which
+registers how things look and lets the helper draw (each callback draws on the context it gets, from its arguments only):
+
+```js
+VH.source('cam', (g, s, clip, t) => { … });          // s = second in the recording, t = second into the clip
+VH.anim('contact', { len: 5.817 }, (g, t, clip) => { … });   // t = the animation's own time, 0 at its start
+VH.transition('glass', (g, A, B, k) => { … }, .5);   // A/B = canvases of the frame before/after the cut, k = 0..1
+window.renderOut = T => { VH.draw(T, ctx); /* then what covers everything, e.g. captions */ };
+```
+
+A recording, animation or move the timeline names but the code never registered throws (renders fail loudly).
+**The sound build** (e.g. `make_audio.py`) reads the timeline too: cue times from clip `at`s and `tr`s, the voice
+from `A1`, captions mapped from recording time through `A1` into `captions.js`.
+
+### 5.6 Quick checks ("🔍 Scan")
 Pages with `window.qaFrame` get engine-specific frame checks; every live page gets brightness/freeze checks from its
 canvases.

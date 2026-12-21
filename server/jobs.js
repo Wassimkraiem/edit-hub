@@ -13,7 +13,7 @@ import { guardState, guardTrack, guardUntrack } from './guard.js';
 import { ramHogsNow, ramNote } from './ramhogs.js';
 import { vhDir, list as listNotes, update as updateNote } from './notes.js';
 import { DATA_DIR, HUB_DIR, readJson, writeJson, run, TOOLS, now, pLimit, refersToHub, isInside } from './util.js';
-import { audioOf } from './live.js';
+import { audioOf, liveInfo } from './live.js';
 import { ENCODERS, LABELS, PROBE_ORDER, encoderEnv } from './encoders.js';
 import { killTree, shellCommand, renderSpawnOptions, findBrowser } from './platform.js';
 
@@ -91,6 +91,12 @@ export async function create(body) {
     chunks = [...chunks].filter(c => c >= 0 && (rc.chunks == null || c < rc.chunks)).sort((a, b) => a - b);
     if (!chunks.length) throw Object.assign(new Error('Which chunks to re-render is not clear (give notes, seconds or chunks).'), { code: 400 });
     job.chunks = chunks; job.changedRanges = merge(chunks.map(c => [c * rc.chunkSec, Math.min((c + 1) * rc.chunkSec, +rc.env.DUR || Infinity)]));
+  } else if (mode === 'full' && !p.studio && !fs.existsSync(path.join(p.path, rc.script)) && typeof liveInfo === 'function' && (await liveInfo(p).catch(() => ({}))).ok) {   // (the render tests load this file without live.js)
+    // local addition: a film page with no render script (the claude-edit harness films): render the page itself on the
+    // graphics card (server/render_page.py: browsers on the card, its encoder, a third of the processor, n/N progress)
+    const li = await liveInfo(p), out = path.join('out', (p.name || 'film') + '.mp4');
+    job.mode = 'command'; job.output = out;
+    job.argv = [process.platform === 'win32' ? 'python' : 'python3', path.join(HUB_DIR, 'server', 'render_page.py'), li.page, '--out', out, '--width', li.w, '--height', li.h, '--fps', Math.max(li.fps, 60), '--dur', li.dur, ...(li.audioPath ? ['--audio', li.audioPath] : [])].map(String);
   } else if (mode === 'command') {
     if (!body.cmd) throw Object.assign(new Error('mode "command" needs cmd'), { code: 400 });
     job.cmd = body.cmd; job.output = body.output || null;
@@ -186,7 +192,9 @@ function spawnLogged(job, cmd, args, opts = {}) {
         // spotlight-shorts style: "[w0] chunk 3 ok  12/20  85s" (done / all chunks)
         m = line.match(/chunk \d+ ok\s+(\d+)\/(\d+)\s/); if (m) { const d = +m[1], all = +m[2]; done++; job.progress = Math.min(0.99, d / all); job.etaSec = (all - d) * (Date.now() - t0) / 1000 / done; emit('progress', job); return; }
         m = line.match(/chunk \d+ ok\D+(\d+) done/); if (m && q0) { done = +m[1]; job.progress = Math.min(0.99, done / q0); job.etaSec = done ? (q0 - done) * (Date.now() - t0) / 1000 / done : null; emit('progress', job); return; }
-        m = line.match(/\bw\d+\]?\s+(\d+)\/(\d+)/); if (m) { job.progress = Math.min(0.99, +m[1] / +m[2]); emit('progress', job); }
+        m = line.match(/\bw\d+\]?\s+(\d+)\/(\d+)/); if (m) { job.progress = Math.min(0.99, +m[1] / +m[2]); emit('progress', job); return; }
+        // render_page.py: "n/N" frames; the clock starts at the first frame, after the browsers opened
+        m = line.match(/^(\d+)\/(\d+)(?:\s|$)/); if (m) { const d = +m[1], all = +m[2]; if (d && !q0) { q0 = all; t0 = Date.now() - 1; done = d; } job.progress = Math.min(0.99, d / all); job.etaSec = d > done ? (all - d) * (Date.now() - t0) / (d - done) / 1000 : null; emit('progress', job); }
     };
     const onData = (d, stream) => {
       log.write(d);
@@ -227,7 +235,7 @@ async function runJob(job) {
 
   if (job.mode === 'command') {
     setPhase(job, 'render');
-    const command = shellCommand(job.cmd);
+    const command = job.argv ? { file: job.argv[0], args: job.argv.slice(1), opts: {} } : shellCommand(job.cmd);
     const { code } = await spawnLogged(job, command.file, command.args, { cwd: p.path, env, ...command.opts });
     assertActive(job);
     if (code !== 0) throw new Error(`The command ended with code ${code} (log: ${job.log})`);

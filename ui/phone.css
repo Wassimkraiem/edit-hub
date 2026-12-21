@@ -1,8 +1,9 @@
 /* local addition: Edit Hub on a phone (phone access over Tailscale). Loaded last; only narrow screens change.
    Phone use is on the move: talk to the Director, watch a film and leave notes, check renders, approve plans.
-   So: a bottom tab bar in thumb reach (Director, Films, Renders, Approvals, More), one column, chat first,
+   So: a bottom tab bar in thumb reach (Edit, Approvals, Settings, More), one column, chat first,
    the film player first on the review page, and nothing that scrolls the page sideways. */
-.nav .nav-more, .nav .nav-break { display: none; }
+.nav .nav-break { display: none; }
+@media (min-width: 761px) { .nav a.rest:not(.on) { display: none; } .side.open .nav a.rest:not([hidden]) { display: flex; } }   /* the menu is Edit and Settings; More shows the rest */
 @media (max-width: 760px) {
   :root { --tabbar-h: calc(58px + env(safe-area-inset-bottom)); }
   html, body { overflow-x: clip; }

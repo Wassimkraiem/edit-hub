@@ -1,0 +1,89 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<!-- bluish-astryx starter: change FILM only; the style is canvas.js and this CSS. Guide: STARTER.md -->
+<style>
+  @font-face { font-family: Geist; src: url(assets/fonts/Geist.ttf); font-weight: 100 900; }
+  @font-face { font-family: GeistMono; src: url(assets/fonts/GeistMono.ttf); font-weight: 100 900; }
+  @font-face { font-family: ArabicB; src: url(assets/fonts/IBMPlexSansArabic-Bold.ttf); }
+
+  :root { --ink:#283752; --mute:#5F6E86; --cob:#7488A7; --coral:#A0B3C9; --ice:#BFE3FF; --card:#FFFFFF; --sky:#7CCBFF; }
+  html, body { margin:0; background:#5A7196; overflow:hidden; }
+  #root { position:relative; width:1080px; height:1920px; overflow:hidden; background:linear-gradient(170deg,#7F93B0,#5A7196 70%,#44567A); font-family:Geist,system-ui,sans-serif; color:var(--ink); }
+  #glow { position:absolute; inset:0; }
+  #world { position:absolute; left:0; top:0; width:1px; height:1px; transform-origin:0 0; }
+  #grid { position:absolute; left:-2000px; top:-2500px; width:15500px; height:7000px; background-image:url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='900' height='800' fill='%237CCBFF' fill-opacity='.11'><rect x='100' y='30' width='141' height='14' rx='7'/><rect x='269' y='30' width='206' height='14' rx='7'/><rect x='40' y='80' width='177' height='14' rx='7'/><rect x='40' y='130' width='189' height='14' rx='7'/><rect x='257' y='130' width='54' height='14' rx='7'/><rect x='339' y='130' width='169' height='14' rx='7'/><rect x='40' y='180' width='62' height='14' rx='7'/><rect x='160' y='230' width='57' height='14' rx='7'/><rect x='245' y='230' width='101' height='14' rx='7'/><rect x='374' y='230' width='63' height='14' rx='7'/><rect x='465' y='230' width='181' height='14' rx='7'/><rect x='160' y='280' width='184' height='14' rx='7'/><rect x='40' y='330' width='201' height='14' rx='7'/><rect x='269' y='330' width='200' height='14' rx='7'/><rect x='220' y='380' width='187' height='14' rx='7'/><rect x='220' y='430' width='52' height='14' rx='7'/><rect x='300' y='430' width='96' height='14' rx='7'/><rect x='424' y='430' width='51' height='14' rx='7'/><rect x='503' y='430' width='182' height='14' rx='7'/><rect x='40' y='480' width='147' height='14' rx='7'/><rect x='215' y='480' width='76' height='14' rx='7'/><rect x='319' y='480' width='178' height='14' rx='7'/><rect x='40' y='530' width='183' height='14' rx='7'/><rect x='251' y='530' width='214' height='14' rx='7'/><rect x='493' y='530' width='86' height='14' rx='7'/><rect x='40' y='580' width='135' height='14' rx='7'/><rect x='203' y='580' width='64' height='14' rx='7'/><rect x='220' y='630' width='184' height='14' rx='7'/><rect x='40' y='680' width='167' height='14' rx='7'/><rect x='235' y='680' width='214' height='14' rx='7'/><rect x='220' y='730' width='120' height='14' rx='7'/><rect x='368' y='730' width='159' height='14' rx='7'/><rect x='555' y='730' width='189' height='14' rx='7'/><rect x='772' y='730' width='156' height='14' rx='7'/><rect x='100' y='780' width='103' height='14' rx='7'/><rect x='231' y='780' width='86' height='14' rx='7'/><rect x='345' y='780' width='218' height='14' rx='7'/></svg>"); background-size:900px 800px; }
+  .st { position:absolute; width:1080px; height:1920px; }
+  .a { position:absolute; left:0; top:0; transform-origin:50% 50%; box-sizing:border-box; }
+  .c { background:#fff; border-radius:28px; box-shadow:0 24px 50px -20px rgba(20,30,50,.6); }
+  .mono { font-family:GeistMono,monospace; }
+  .row { display:flex; align-items:center; }
+  .ctr { display:flex; align-items:center; justify-content:center; }
+  .sel { position:absolute; inset:-9px; border:4px solid var(--sky); border-radius:32px; pointer-events:none; }
+  .sel i { position:absolute; width:18px; height:18px; background:#fff; border:4px solid var(--sky); border-radius:4px; }
+  .sel i:nth-child(1){left:-12px;top:-12px} .sel i:nth-child(2){right:-12px;top:-12px} .sel i:nth-child(3){left:-12px;bottom:-12px} .sel i:nth-child(4){right:-12px;bottom:-12px}
+  .tag { position:absolute; left:-8px; top:-60px; background:var(--sky); color:var(--ink); font:600 30px GeistMono,monospace; padding:6px 16px; border-radius:10px; white-space:nowrap; }
+  .cap { direction:rtl; font:700 70px ArabicB,sans-serif; white-space:nowrap; padding:8px 30px 16px; background:rgba(40,55,82,.62); border:2px solid var(--ice); color:#fff; }
+  .cap em, .cap b { font-style:normal; color:var(--ink); background:var(--ice); border-radius:10px; padding:0 12px; }
+  .cap .ch { position:absolute; width:14px; height:14px; background:#fff; border:3px solid var(--ice); box-sizing:border-box; }
+  .cap em.l { direction:ltr; unicode-bidi:isolate; display:inline-block; line-height:1.25; }
+  .ill { font:500 30px GeistMono,monospace; color:#E8EEF6; white-space:nowrap; }
+  /* design-canvas: rulers, artboards, frames, keyframe track */
+  .rul { background:rgba(40,55,82,.22); overflow:hidden; }
+  .rt { border-bottom:1px solid rgba(195,210,224,.35); } .rl { border-right:1px solid rgba(195,210,224,.35); }
+  .rul i { position:absolute; background:#C3D2E0; } .rt i { width:1.5px; } .rl i { height:1.5px; }
+  .rul b { position:absolute; top:2px; font:500 14px GeistMono,monospace; color:#E8EEF6; }
+  .fname { position:absolute; left:0; top:-44px; font:500 26px GeistMono,monospace; color:#E8EEF6; white-space:nowrap; }
+  .seg { position:absolute; right:16px; top:14px; display:flex; background:rgba(12,26,54,.7); border-radius:12px; padding:4px; font:600 24px Geist; color:#C3D2E0; }
+  .seg span { padding:6px 16px; border-radius:9px; }
+  .fr { position:absolute; border-radius:10px; overflow:hidden; box-shadow:0 14px 30px -12px rgba(20,30,50,.5); }
+  .fr > img { position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover; }
+  .fr i { position:absolute; inset:0; border:4px solid var(--sky); border-radius:10px; opacity:0; }
+  .fr b { position:absolute; left:8px; bottom:6px; font:500 16px GeistMono; color:#fff; text-shadow:0 1px 3px #000; }
+  .trk { border-radius:12px; background:rgba(12,26,54,.5); }
+  .dia { position:absolute; top:50%; width:22px; height:22px; margin:-11px 0 0 -11px; border-radius:3px; box-sizing:border-box; }
+  .ph { position:absolute; top:-6px; bottom:-6px; width:3px; margin-left:-1.5px; background:#fff; border-radius:2px; }
+  .navy { background:#0C1A36; color:#E8EEF6; border-radius:18px; box-shadow:0 30px 60px -20px rgba(20,30,50,.5); overflow:hidden; }
+  .ghost { position:absolute; border:3px dashed rgba(255,255,255,.42); border-radius:28px; }
+  img { display:block; }
+  .sk { position:absolute; box-sizing:border-box; border-radius:24px; background:#C3D2E0; border:4px dashed #93A8C0; }
+  .lk { margin-left:auto; width:140px; height:74px; border-radius:40px; position:relative; flex:none; } .kn { position:absolute; top:7px; width:60px; height:60px; border-radius:50%; background:#fff; }
+  .lc { position:absolute; right:-12px; top:-12px; width:52px; height:52px; border-radius:50%; background:#283752; }
+</style></head>
+<body><div id="root"><div id="glow"></div><div id="world"><div id="grid"></div></div><div id="screen" style="position:absolute;inset:0"></div></div>
+<script>
+const FILM = {                      // design-canvas placeholder: replace with the film's content (times from the verified cut's words.json)
+  dur: 10,
+  // face: to-lens windows; between them the head layer folds into cursor `cursor` (fold: false = slide). chip = the layer's file name.
+  face: { cursor: 0, chip: 'you.png', hits: [], show: [] },   // e.g. show: [{ t0: 0, t1: 3, dir: 'assets/face/f0', frames: 90 }] (640x1138 webp 0001..)
+  rulers: false, links: true,       // no rulers; dashed link lines between stations the camera travels to
+  codeBand: true,                   // code lines in a band at the bottom, drifting and breathing
+  cursors: [                        // [t, x, y] in screen px; clicks [t]; show [[t0, t1]]; 0 = "you" (ink), Claude (grey, real logo), optional "AI · illustrative"
+    { label: 'you', clicks: [.6, 1.2, 7.9], path: [[0, 700, 760], [.6, 820, 430], [1.2, 870, 430], [2.6, 820, 620], [5.4, 760, 700], [7.9, 830, 492], [10, 840, 600]] },
+    { label: 'Claude', color: '#5F6E86', logo: 'assets/logos/app.svg', show: [[4.6, 7.4]], path: [[4.6, 1150, 300], [5.2, 860, 640], [6.6, 300, 830], [6.9, 470, 830], [7.2, 640, 830]] },
+    { label: 'AI · illustrative', color: '#7488A7', show: [[2.7, 3.6]], path: [[2.7, 1150, 200], [3.1, 800, 500], [3.6, 820, 360]] },
+  ],
+  stations: [
+    { name: 'Hook: artboard', parts: [
+      { type: 'board', at: 0, rect: [190, 400, 700, 394], name: 'original.mp4', seg: [{ text: 'site', at: .6 }, { text: 'video', at: 1.2 }], sel: [0, 2.2] },
+      { type: 'track', at: .2, rect: [190, 880, 700, 60], label: 'keyframes', run: [0, 2.4] }] },
+    { name: 'Morph: copy pulled out', move: 2.2, morph: { from: 'board', to: 'board' }, parts: [
+      { type: 'board', at: 2.0, rect: [60, 400, 470, 264], name: 'original.mp4' },
+      { type: 'board', at: 2.4, rect: [550, 400, 470, 264], name: 'copy.mp4', grey: true, fillAt: 3.1 },
+      { type: 'link', at: 2.6, from: [295, 700], to: [785, 700], ringAt: [3.4] },
+      { type: 'track', at: 2.6, rect: [550, 780, 470, 50], bad: true, keys: [.12, .47, .86] }] },
+    { name: 'Camera + morph: terminal', move: 4.4, dir: 'R', morph: { from: 'board', to: 'terminal' }, parts: [
+      { type: 'terminal', at: 4.4, rect: [60, 400, 960, 260], text: '/your-command', typeAt: 4.9, run: .6, title: 'Your app', logo: 'assets/logos/app.svg' }] },
+    { name: 'Morph: frames read', move: 5.9, morph: { from: 'terminal', to: 'strip' }, parts: [
+      { type: 'strip', at: 5.8, rect: [60, 640, 960, 170], n: 6, label: 'frame by frame', reads: [6.6, 6.75, 6.9, 7.05, 7.2, 7.35] },
+      { type: 'track', at: 6.2, rect: [60, 900, 960, 60], keysAt: [6.6, 6.65, 6.75, 6.8, 6.9, 6.95, 7.05, 7.1, 7.2, 7.35], run: [6.5, 7.5] }] },
+    { name: 'Camera travel: follow', move: 7.4, dir: 'D', parts: [
+      { type: 'follow', at: 7.5, pressAt: 7.9, rect: [80, 400, 920, 190], name: 'your page' },
+      { type: 'comment', at: 7.7, rect: [80, 640, 920, 130], text: 'KEYWORD', typeAt: 8.1, sendAt: 8.7 }] },
+    { name: 'Loop: back to the first artboard', move: 9.0, home: true, morph: { from: 'follow', to: 'board' }, parts: [
+      { type: 'board', at: 9.0, rect: [190, 400, 700, 394], name: 'original.mp4' },
+      { type: 'chip', at: 9.5, rect: [240, 840, 600, 70], text: 'github.com/owner/repo' }] },
+  ],
+  captions: [[0, 2.2, 'caption <em>key</em>'], [2.2, 4.4, 'one <em>idea</em>'], [4.4, 7.4, '<bdi dir=ltr>Latin</bdi> word'], [7.4, 10, '<em>follow</em>']],
+};
+</script>
+<script src="canvas.js"></script></body></html>

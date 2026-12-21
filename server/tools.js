@@ -83,13 +83,36 @@ export const TOOLS = {
       const li = await call('GET', `/api/project/${p.id}/live`);   // also starts watching the code for changes
       if (!li.ok) return `The live preview could not open: ${li.reason}\nWhat it needs (docs/PROJECT-CONTRACT.md): the page defines window.renderOut(t), which draws second t synchronously on fixed-size canvases, and sets window.READY = true when ready; the sound in audio/mix.wav. Anything different goes in .videohub/project.json → live: {page, audio, dur, fps}.`;
       let how = 'none';
-      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/review/${p.id}/~live` })).how;
+      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}` })).how;
       return [
         `Live preview ready: "${p.title}" · ${li.page} · ${li.fps} fps · ${TC(li.dur)} (length from: ${li.durFrom}) · sound: ${li.audioName || 'none'}`,
         how === 'window' ? 'The open VideoHub window switched to this film.' : how === 'opened' ? 'A VideoHub window opened.' : '',
         'Now STOP, do not render. Tell the user (in their language): watch it in VideoHub, leave notes on the frames, then press "Send to agent" and paste the message here. Get the notes with hub_notes, fix the code (the preview reloads itself), mark each with hub_note_update. Render with hub_render only when the user asks for a render.',
         li.durFrom === 'default' ? 'The film length is unknown (60 s assumed): save it with hub_project({set:{render:{env:{DUR:"…"}}}}).' : '',
       ].filter(Boolean).join('\n');
+    },
+  },
+  hub_timeline: {
+    description: 'The film\'s timeline (timeline.json, contract: docs/PROJECT-CONTRACT.md §5.5): every clip on every track (V1 face / recordings, V2+ animations on top, A1 voice). The user cuts, trims, moves, resizes clips and adds text by hand on the Edit page; read it before you add or change an animation, and never move his clips back. set = a whole new timeline (checked, the old one kept in history, the film\'s sound build re-run): use it to add animation clips. open:true opens the Edit page.',
+    schema: {
+      project: z.string().optional().describe('Project folder, name or id. Default: the working folder.'),
+      set: z.record(z.string(), z.any()).optional().describe('the whole timeline to save (same shape as read)'),
+      rev: z.string().optional().describe('with set: the rev you read. The save is refused when the user changed the timeline after that'),
+      open: z.boolean().optional().describe('true = open the Edit page'),
+    },
+    run: async a => {
+      const p = await resolve(a.project);
+      let tl = await call('GET', `/api/project/${p.id}/timeline`);
+      if (tl.none) return `"${p.title}" is not on a timeline yet (no timeline.json). Write one first (docs/PROJECT-CONTRACT.md §5.5).`;
+      let saved = '';
+      if (a.set) { const r = await call('POST', `/api/project/${p.id}/timeline`, { timeline: a.set, rev: a.rev }); if (r.stale) return 'NOT saved: the user changed the timeline after you read it. Read it again with hub_timeline and make your change on that one.'; saved = `Saved.${r.build ? ' The sound build is running.' : ''}`; tl = await call('GET', `/api/project/${p.id}/timeline`); }
+      let how = 'none';
+      if (a.open) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}` })).how;
+      const missing = Object.entries(tl.sources).filter(([, s]) => !s.exists).map(([k, s]) => `${k} (${s.path})`);
+      return [saved, missing.length ? `Missing source files: ${missing.join(', ')}` : '',
+        how === 'window' ? 'The open Edit Hub window switched to the Edit page.' : how === 'opened' ? 'An Edit Hub window opened on the Edit page.' : '',
+        tl.build ? `Last sound build: ${tl.build.state}${tl.build.error ? ' — ' + tl.build.error : ''}` : '',
+        `Timeline of "${p.title}" · rev ${tl.rev} (give it back with set) (times in seconds; "at" = where a clip starts in the film):`, JSON.stringify(tl.timeline)].filter(Boolean).join('\n');
     },
   },
   hub_roughcut: {
@@ -103,7 +126,7 @@ export const TOOLS = {
       const rc = await call('GET', `/api/project/${p.id}/roughcut`);
       if (rc.none) return `"${p.title}" has no roughcut.json yet. Write it first (format: docs/ROUGHCUT.md in the Edit Hub folder), then call hub_roughcut again.`;
       let how = 'none';
-      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/roughcut/${p.id}` })).how;
+      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}/~cut` })).how;
       const v1 = rc.v1 || [], v2 = rc.v2 || [];
       const len = v1.reduce((t, c) => t + c.out - c.in, 0);
       const missing = Object.entries(rc.sources).filter(([, s]) => !s.exists).map(([k, s]) => `${k} (${s.file})`);
@@ -114,8 +137,58 @@ export const TOOLS = {
         how === 'window' ? 'The open Edit Hub window switched to the rough cut.' : how === 'opened' ? 'An Edit Hub window opened on the rough cut.' : '',
         approved
           ? `Approved edit list (in/out = seconds in each source; V2 "at" = seconds in the cut):\n${JSON.stringify({ v1, v2 })}\nBuild from this list only, never from your first cut.`
-          : a.open !== false ? 'Now STOP. Tell the user (in their language): fix the cut in Edit Hub (C at the mouse cuts, Delete removes, drag an edge to get back what was cut), then press "Approve rough cut" and paste the message here.' : 'Not approved yet: wait for the user.',
+          : a.open !== false ? 'Now run hub_wait in the background and STOP. Tell the user (in their language): fix the cut in Edit Hub (C at the mouse cuts, Delete removes, drag an edge to get back what was cut), then press "Cut is good → edit it": it comes back to this conversation by itself.' : 'Not approved yet: wait for the user.',
       ].filter(Boolean).join('\n');
+    },
+  },
+  // local addition: the way back from Edit Hub to the Claude conversation (server/events.js), and the resume on another account
+  hub_wait: {
+    description: 'Wait for the user\'s next review in Edit Hub on this film (cut approved, notes sent, film approved) and return it. Run it in the BACKGROUND right after you open a review step and end your turn: it returns when the user presses the button, which brings you back. If it ends with no event, start it again.',
+    schema: { project: z.string().optional().describe('Project folder, name or id. Default: the working folder.') },
+    run: async a => {
+      const p = await resolve(a.project), started = Date.now();
+      for (;;) {
+        try {
+          const { events, replaced } = await call('GET', `/api/project/${p.id}/events?wait=${started}`);   // the newest waiting conversation has the film
+          if (replaced) return `Another conversation took over "${p.title}" (a newer hub_wait or hub_resume). Stop working on it and do not start hub_wait again, unless you called hub_resume yourself just now or the user tells you to go on here.`;
+          if (events.length) {
+            await call('POST', `/api/project/${p.id}/events/seen`, { seq: events.at(-1).seq });
+            return `Edit Hub, "${p.title}" (${p.path}):\n` + events.map(e => `[${e.kind}] ${e.text}`).join('\n\n') + '\n\nCarry on with the next stage. Keep RESUME.md in the film folder current as you work.';
+          }
+        } catch { /* the hub restarted: try again */ }
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    },
+  },
+  hub_storyboard: {
+    description: 'Optional storyboard, only when the user asks for one (the normal order is cut, then the edit on the timeline): after you wrote <film>/storyboard.json (beats on his words, each with stills and a motion page; format in the edithub skill), this checks it and gives the page to open in the browser pane. The user marks beats Good or Change with a note and sends the notes or approves; hub_wait brings that back.',
+    schema: { project: z.string().optional().describe('Project folder, name or id. Default: the working folder.') },
+    run: async a => {
+      const p = await resolve(a.project), sb = await call('GET', `/api/project/${p.id}/storyboard`);
+      if (sb.none) return `"${p.title}" has no storyboard.json yet. Write it first, then call hub_storyboard again.`;
+      const ch = (sb.beats || []).filter(b => b.review === 'change' || b.note);
+      return [`Storyboard of "${p.title}": ${sb.status || 'review'} · ${(sb.beats || []).length} beats${sb.audio ? '' : ' · no audio (set "audio" to the cut voice)'}${(sb.words || []).length ? '' : ' · no word timings (set "words")'}`,
+        ch.length ? 'Beats to change:\n' + ch.map(b => `- ${b.n}: ${b.note || '(marked Change)'}`).join('\n') : '',
+        `Open in the browser pane: ${BASE}/#/storyboard/${p.id}`,
+        sb.status === 'approved' ? 'Approved: build the film from these beats.' : 'Now run hub_wait in the background and STOP: the user reviews the beats there.'].filter(Boolean).join('\n');
+    },
+  },
+  hub_resume: {
+    description: 'Pick up an edit in a new conversation (another account, a fresh chat) without re-reading the old one: where the film stands (cut, timeline, notes, reviews not handled yet) and the film\'s RESUME.md. Call it first when the user says "continue the edit" or names a film you do not know yet.',
+    schema: { project: z.string().optional().describe('Project folder, name or id. Default: the working folder.') },
+    run: async a => {
+      const p = await resolve(a.project), f = n => path.join(p.path, n), j = n => { try { return JSON.parse(fs.readFileSync(f(n), 'utf8')); } catch { return null; } };
+      const rc = j('roughcut.json'), tl = j('timeline.json'), anims = Object.values(tl?.tracks || {}).filter(Array.isArray).flat().some(c => c.anim), { events } = await call('GET', `/api/project/${p.id}/events?wait=${Date.now()}`).catch(() => ({ events: [] }));   // this conversation has the film now
+      if (events.length) await call('POST', `/api/project/${p.id}/events/seen`, { seq: events.at(-1).seq }).catch(() => { });
+      const open = (p.notes || []).filter(isOpen).length;
+      const stage = (tl ? (anims ? 'edit on the timeline' : 'cut on the timeline, no animations yet') : rc && rc.status !== 'approved' ? 'rough cut in review' : rc ? 'rough cut approved: put it on a timeline and build the edit' : 'film without a timeline')
+        + (open ? ` · ${open} open note${open > 1 ? 's' : ''} (hub_notes)` : '');
+      let resume = ''; try { resume = fs.readFileSync(f('RESUME.md'), 'utf8').split('\n').slice(0, 80).join('\n'); } catch { }
+      return [`Film "${p.title}": ${p.path}`, `Stage: ${stage}`,
+        events.length ? `Reviews not handled yet (handle them now):\n` + events.map(e => `[${e.kind}] ${e.text}`).join('\n') : 'No review waiting.',
+        resume ? `RESUME.md:\n${resume}` : 'No RESUME.md yet: write one now (stage, what is done, what is next, the files that matter, their decisions).',
+        `Pages (open them in the browser pane): edit ${BASE}/#/editor/${p.id} · rough cut ${BASE}/#/editor/${p.id}/~cut`,
+        'Read only the files RESUME.md names. When you open a review step, run hub_wait in the background.'].join('\n\n');
     },
   },
   hub_workspace: {

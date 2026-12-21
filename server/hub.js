@@ -16,6 +16,8 @@ import { HUB_DIR, DATA_DIR, TOOLS, isShowHash, isInside, readJson, writeJson, sh
 import { readMeta, normalizeMeta } from './legacy.js';
 import * as example from './example.js';
 import * as notesApi from './notes.js';
+import * as eventsApi from './events.js';
+import * as storyboardApi from './storyboard.js';   // local addition: the storyboard stage   // local addition: review buttons wake the Claude conversation
 import * as jobs from './jobs.js';
 import * as media from './media.js';
 import * as live from './live.js';
@@ -46,6 +48,7 @@ import * as postsBrand from './posts-brand.js';
 import * as posts from './posts.js';
 import * as postsRender from './posts-render.js';
 import * as roughcut from './roughcut.js';
+import * as timeline from './timeline.js';
 import * as remote from './remote.js';
 
 const UI = path.join(HUB_DIR, 'ui');
@@ -221,7 +224,7 @@ route('PATCH', '/api/project/:id/tweaks', async (req, url, { id }) => {
   if (!b || typeof b !== 'object' || Array.isArray(b)) throw Object.assign(new Error('missing body'), { code: 400 });
   if ('shots' in b && (!b.shots || typeof b.shots !== 'object' || Array.isArray(b.shots))) throw Object.assign(new Error('shots must be an object'), { code: 400 });
   if ('soundOps' in b && (!b.soundOps || typeof b.soundOps !== 'object')) throw Object.assign(new Error('soundOps must be an object'), { code: 400 });
-  const keys = ['shots', 'cuts', 'items2d', 'actors2d', 'audio', 'sound', 'soundOps'].filter((k) => k in b);
+  const keys = ['shots', 'cuts', 'items2d', 'actors2d', 'audio', 'sound', 'soundOps', 'noise'].filter((k) => k in b);
   const f = path.join(p.path, 'tweaks.json');
   const body = Object.fromEntries(keys.map((k) => [k, b[k]]));
   const out = tweaksApi.mergeTweaks(tweaksApi.readTweaksStrict(f), body, TWEAK_CLEANERS);
@@ -343,8 +346,10 @@ route('POST', '/api/config', async (req) => { const body = await readBody(req); 
 // render encoders this PC can use (one tiny test encode each, cached in data/encoders.json; ?refresh=1 probes again)
 route('GET', '/api/encoders', async (req, url) => ({ ...(await detectEncoders({ ffmpeg: TOOLS.ffmpeg, cacheFile: path.join(DATA_DIR, 'encoders.json'), refresh: url.searchParams.get('refresh') === '1' })), chosen: config().render?.encoder || 'auto', labels: ENC_LABELS }));
 notesApi.routes(route, readBody);
+eventsApi.routes(route, readBody);
+storyboardApi.routes(route, readBody);
 thumbstudio.routes(route, readBody);
-sound.routes(route, project);
+sound.routes(route, project, timeline.settled);
 outputsApi.routes(route, readBody);
 ciktilar.routes(route);
 layersApi.routes(route);
@@ -371,6 +376,7 @@ postsBrand.routes(route, readBody);
 posts.routes(route, readBody, broadcast);
 postsRender.routes(route, readBody, broadcast);
 roughcut.routes(route, readBody, project);
+timeline.routes(route, readBody, project);
 posting.onPosting(ev => { broadcast('posting', ev); const e = ev.entry; if (['booked', 'failed', 'no-video', 'no-channel', 'no-slot'].includes(e.state)) outputsApi.notifyWindows(e.state === 'booked' ? `Scheduled: ${e.title}` : `Not scheduled: ${e.title}`, e.state === 'booked' ? `${e.channel}, ${e.slotLabel}` : e.why || ''); });
 requirements.onSetup(ev => broadcast('setup', ev));
 setTimeout(() => { try { notesApi.resumePending(index().projects); } catch (e) { console.error('[notes] resume:', e.message); } }, 8000);

@@ -91,6 +91,8 @@
 .app.app-editor .nav a[data-nav=thumbstudio]::before { content: '🖼'; }
 .app.app-editor .nav a[data-nav=disk]::before { content: '💾'; }
 .app.app-editor .nav a[data-nav=settings]::before { content: '⚙'; }
+.app.app-editor .nav a[data-nav=approvals]::before { content: '✔'; }
+@media (min-width: 761px) { .app.app-editor:not(.side-peek) .nav a.rest, .app.app-editor:not(.side-peek) .nav a.nav-more { display: none; } }   /* the rest is one click away, on the Edit list */
 .app.app-editor.side-peek > .side { position: fixed; left: 0; top: 0; bottom: 0; width: 210px; z-index: 80; box-shadow: 8px 0 30px rgba(0,0,0,.5); }
 
 .rv2-view { position: relative; overflow: hidden; background: #0a0a0c; border-radius: 10px; }
@@ -253,7 +255,7 @@
 
 /* live preview: the film page itself, scaled into the frame; clicks go to the drawing layer above */
 .livebox { position: absolute; inset: 0; overflow: hidden; background: #000; }
-.livebox iframe.live { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #000; }
+.livebox iframe.live { max-width: none; position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; pointer-events: none; background: #000; }
 
 /* narration captions, check tour */
 .capbar { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); max-width: 86%; z-index: 4; background: rgba(0,0,0,.72); color: #fff; font-size: 17px; line-height: 1.35; padding: 6px 14px; border-radius: 8px; text-align: center; pointer-events: none; }

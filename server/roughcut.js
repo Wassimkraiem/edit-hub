@@ -43,6 +43,20 @@ export function wordsOf(dir, w) {
   return list.map(x => Array.isArray(x) ? x : [x.s ?? x.start, x.e ?? x.end, String(x.t ?? x.w ?? x.word ?? '').trim()]).filter(x => Number.isFinite(+x[0]) && Number.isFinite(+x[1]));
 }
 
+// one word of a source's transcript, spelled right by the user: found by its times, written back where it came from
+// (the words file, or the "words" list inside the timeline / rough cut file)
+export function saveWord(dir, holder, { src, s, e, text }) {
+  const word = String(text || '').trim(); if (!word || word.length > 200) throw bad('Type a word.');
+  const own = readJson(holder), w = own?.sources?.[src]?.words;
+  const file = Array.isArray(w) ? holder : typeof w === 'string' && w ? sourcePath(dir, w) : null;
+  if (!file || !isInside(file, dir)) throw bad('This recording has no transcript in the film folder.', 404);
+  const j = Array.isArray(w) ? own : readJson(file), list = Array.isArray(w) ? w : Array.isArray(j) ? j : j?.words || [];
+  const near = (a, b) => Math.abs(+a - +b) < 0.0015, hit = list.find(x => Array.isArray(x) ? near(x[0], s) && near(x[1], e) : near(x.s ?? x.start, s) && near(x.e ?? x.end, e));
+  if (!hit) throw bad('That word is not in the transcript any more. Reload the page.', 404);
+  if (Array.isArray(hit)) hit[2] = word; else hit[['t', 'w', 'word'].find(k => hit[k] != null) || 'word'] = word;
+  writeJson(file, j); return { ok: true };
+}
+
 export function read(p) {
   const f = path.join(p.path, FILE);
   if (!fs.existsSync(f)) return null;

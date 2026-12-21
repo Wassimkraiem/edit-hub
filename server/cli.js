@@ -1,5 +1,6 @@
 // Same tools as the MCP server, for sessions that do not have it:
 //   node server/cli.js hub_notes '{"project":"C:\\path\\to\\film"}'
+//   node server/cli.js hub_notes "C:/path/to/film"   (a bare path or name = {project}; no quotes to escape in PowerShell)
 //   node server/cli.js list
 import { TOOLS } from './tools.js';
 
@@ -10,6 +11,6 @@ if (!name || name === 'list' || !TOOLS[name]) {
 }
 // exitCode instead of process.exit(): exiting while fetch sockets close trips a libuv assertion on Windows
 try {
-  const args = json ? JSON.parse(json) : {};
+  const args = !json ? {} : /^\s*\{/.test(json) ? JSON.parse(json) : { project: json };
   console.log(await TOOLS[name].run(args));
 } catch (e) { console.error('Error:', e.message || e); process.exitCode = 1; }

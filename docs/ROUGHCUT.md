@@ -1,8 +1,8 @@
 # Rough cut (`roughcut.json`)
 
 The first stage of editing recorded footage: the agent cuts the raw recordings (retakes, false starts, stutters,
-dead air), the user fixes that cut by hand in Edit Hub's rough-cut page, and only the approved cut goes on to the
-storyboard and the build. The recordings are **never changed**: the cut is a list of kept pieces.
+dead air), the user fixes that cut by hand in Edit Hub's Edit page, and only the approved cut goes on to the
+edit. The recordings are **never changed**: the cut is a list of kept pieces.
 
 ## Where
 - The film folder (`<workspace>/films/<film>/`) holds `roughcut.json` (this file also marks the folder as a film).
@@ -30,7 +30,7 @@ storyboard and the build. The recordings are **never changed**: the cut is a lis
 - `v2`: clips on top (screen recordings, inserts); `at` = where the clip starts in the cut, in seconds. While a V2
   clip plays, V1's picture goes to a corner and its sound keeps playing.
 - `claude`: the agent's own first cut, kept so the user can go back to it ("Agent's cut"). Write `v1`/`v2` the same.
-- `status`: `review` while the user works, `approved` after "Approve rough cut" (`approvedAt` is set). Any later edit
+- `status`: `review` while the user works, `approved` after "Cut is good → edit it" (`approvedAt` is set). Any later edit
   sets it back to `review`.
 
 ## Agent steps
@@ -39,3 +39,5 @@ storyboard and the build. The recordings are **never changed**: the cut is a lis
 2. `hub_roughcut({project})` opens the page. Stop and wait.
 3. When the user pastes "rough cut approved", `hub_roughcut({project, open: false})` returns the approved edit list.
    Build the voice track and the face frames from it; never from your own first cut.
+
+Vertical film (short, reel): put `"w": 1080, "h": 1920` at the top level and the review player is 9:16. Without them it is 16:9.

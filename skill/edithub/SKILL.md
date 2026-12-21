@@ -1,6 +1,6 @@
 ---
 name: edithub
-description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to your agent", the render queue, or pastes a "Edit Hub: N notes on …" or "Edit Hub Thumbnail: …" message; and for thumbnails made from a Edit Hub sketch (hub_thumb_*).
+description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to your agent", the render queue, or pastes a "Edit Hub: N notes on …" or "Edit Hub Thumbnail: …" message; for a named look or style ("Mum2Mum style", "which styles are there?"); and for thumbnails made from a Edit Hub sketch (hub_thumb_*).
 ---
 
 # Edit Hub workflow
@@ -9,9 +9,15 @@ Edit Hub (installed at `{{VIDEOHUB_DIR}}`, UI http://127.0.0.1:7788) is where th
 frames, draws on them and leaves notes, and where renders are queued one at a time with CPU/RAM protection.
 **The user's rule: a film is reviewed in Edit Hub's live preview first and rendered only when the user asks.**
 
+## Styles
+When the user names a look ("Mum2Mum style"), asks which styles exist, or has no look in mind, read
+`{{VIDEOHUB_DIR}}/styles/README.md`, then only the `STYLE.md` of the one they pick, and follow it. `<Edit Hub folder>` in those files is
+`{{VIDEOHUB_DIR}}`. A style only decides how things look, move and sound: the stages and reviews below stay. Never change
+the files under `styles/` for one film; change the film's own copy.
+
 ## The editing order for recorded footage (talking head, long-form, screen recordings)
-Five stages, in this order. **Each stage ends with the user's review; never start the next stage before they approve.**
-Stages 1 and 2 matter most: fixing a cut or a frame there is cheap, fixing it after the build is not.
+Four stages, in this order. **Each stage ends with the user's review; never start the next stage before they approve.**
+Stage 1 matters most: fixing a cut there is cheap, fixing it after the animations is not.
 **Autopilot:** if the user says "do everything" / "do the rest" (any stage), run the remaining stages without stopping
 and stop only for what only they can decide (a line never said, an unclear fact, a missing clip). At the end show the
 result and list which stages they did not review.
@@ -20,29 +26,51 @@ result and list which stages they did not review.
    them into the film's `raw/` folder). Transcribe word by word, then cut retakes (keep the last clean take), false
    starts, stutters and dead air (keep a breath at every join), in script order. Write the result as `roughcut.json`
    in the film folder (format: `docs/ROUGHCUT.md`): kept pieces per source, V1 = voice/camera, V2 = clips on top; the
-   recordings are never changed, so every cut can be undone. Call `hub_roughcut({project})`: it opens the rough-cut
-   page, a timeline like Premiere/CapCut. Then STOP. The user fixes the cut by hand there (C at the mouse cuts, Delete
-   removes, dragging an edge pulls back what was cut, Before/After compare) and presses "Approve rough cut"; never
-   spend turns perfecting edges yourself. When the approval is pasted, `hub_roughcut({project, open:false})` gives the
+   recordings are never changed, so every cut can be undone. Call `hub_roughcut({project})`: it opens the film's
+   Edit page, a timeline like Premiere/CapCut. Then STOP. The user fixes the cut by hand there (C at the mouse cuts, Delete
+   removes, dragging an edge pulls back what was cut, Before/After compare) and presses "Cut is good → edit it"; never
+   spend turns perfecting edges yourself. When the approval comes back (`hub_wait`, or pasted), `hub_roughcut({project, open:false})` gives the
    approved edit list: build from it only. No graphics yet.
-2. **Storyboard (review gate).** From the approved cut: split it into beats tied to the words (one idea each, ~10-15 s)
-   — the beat keeps its word anchors, so later trims don't break it. Per beat: time range, the line, what is on
-   screen (face big / face in a corner / full camera / screen recording / the visual), and 1-2 **stills** in the
-   film's style (`node render.js snap …`), no animation. Show all beats on one page (number, time, line, stills) and
-   wait: the user approves or changes beats by number.
-3. **Build.** Animate the approved beats, one scene per beat in `VH_SCENES`. Check your own stills, then have a fresh
-   subagent (one that did not build it) check the frames. Then `hub_live` and the notes loop below (sections 2-3).
-4. **Sound design (review gate).** Only after the picture is approved: effects on the animation events (whoosh on a
+2. **Edit (review gate).** Put the approved cut on a timeline (`timeline.json`, `docs/PROJECT-CONTRACT.md` §5.5): the
+   face on V1 and the voice on A1, linked; every animation is its own clip on V2+, tied to the words it shows; voice,
+   music and effects are separate sounds. Then the user moves, trims and mutes everything by hand on the same page,
+   and only asks you for what needs new code. Check your own stills, have a fresh subagent (one that did not build it)
+   check the frames, then `hub_live` and the notes loop below (sections 2-3). No storyboard unless the user asks for one.
+3. **Sound design (review gate).** Only after the picture is approved: effects on the animation events (whoosh on a
    transition, click or pop on a reveal) from a short list of sounds the user approved, voice untouched, mastered to
    about -14 LUFS. The user listens in the live preview.
-5. **Render.** Only when the user asks, through the queue (section 4).
+4. **Render.** Only when the user asks, through the queue (section 4).
+
+### From the Claude app, without a crew (since 2026-12-11)
+The Claude conversation is the editor; there is no Director. Edit Hub is only where the user reviews.
+- **There is one page for a film, the Edit page** (`#/editor/<id>`; the tools print the address). Open it in Claude's
+  browser pane at every stage: the rough cut, the edit and the rendered videos are all shown and noted there.
+- **After you open a page, wait in the background and end your turn:**
+  `node "<Edit Hub folder>/server/cli.js" hub_wait "{\"project\":\"<film folder>\"}"` (Bash, run in background).
+  It returns when the user presses "Cut is good → edit it" or "Send to Claude", which brings you back here; read what
+  it printed and go on. If it ends with nothing, start it again. If it says another conversation took over, stop.
+- **What the user did by hand stays.** They cut, trim, move, zoom, mute, change levels, fix captions and add text and
+  sounds themselves. Read `hub_timeline({project})` right before each change, change only what the note asks, and give
+  its `rev` back with `set`: a save made from an older timeline is refused, so read it again.
+- **Storyboard, only when the user asks for one:** write `<film>/storyboard.json` (`{"title","status":"review","w","h",
+  "audio":"<cut voice>","words":"<word timings>","beats":[{"n","t0","t1","says","shows","stills":[…],"motion":"<page with
+  renderOut(t)>"}]}`), then `hub_storyboard({project})`. Every beat shows what its own words say.
+- **Notes:** change only what each note or beat asks: the smallest edit in place, nothing else redone.
+- **Render is the user's button.** Never render yourself. A film page with no render script renders on the graphics
+  card (`server/render_page.py`, a third of the processor, time left shown in the queue).
+- **Another account, a fresh chat:** keep `<film>/RESUME.md` current after every beat or note (stage, done, next,
+  the files that matter, their decisions; at most 40 lines; credits can run out mid-turn). A new conversation that is
+  told to continue an edit calls `hub_resume({project})` first and reads only what it names. The user gets the message
+  for the other chat (another Claude account, Codex…) from "Continue in another chat" on the Edit page; an agent without
+  the MCP server runs the same tools as `node "<Edit Hub folder>/server/cli.js" <tool> "<film folder>"`.
 
 ## Tools (MCP server `videohub`)
 
 | Tool | Use |
 |---|---|
 | `hub_live({project?, open?})` | Open the film in the live preview — it plays from its code, no render. Call it as soon as a new film plays, then stop and wait for the user's notes. |
-| `hub_roughcut({project?, open?})` | Rough cut review: opens the timeline page for your `roughcut.json`; with `open:false` reads the user's edit list and whether it is approved. |
+| `hub_timeline({project?, set?, open?})` | Films on a timeline (`timeline.json`): read every clip on every track before you touch the film; `set` (with the `rev` you read) saves a whole new timeline (e.g. your animation clips on V2+), `open:true` opens the Edit page where the user cuts, trims and moves clips by hand. Never move his clips back. |
+| `hub_roughcut({project?, open?})` | Rough cut review: opens the Edit page on your `roughcut.json`; with `open:false` reads the user's edit list and whether it is approved. |
 | `hub_workspace()` | Where this PC keeps its video work: the workspace, the films folder for new films, the outputs folder. Call it before creating a new film. |
 | `hub_project({project?, set?})` | Find the project (folder / name / id; default: the working folder): status, versions, open notes, render recipe. `set` saves `title`, `status`, `render` (`env.DUR`, `workers`, `mux`). |
 | `hub_notes({project?})` | The user's open notes: time, frame, chunks, text, picture paths. Marks them "claude". |

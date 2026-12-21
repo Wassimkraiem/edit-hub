@@ -70,6 +70,8 @@ export const WORKSPACE_FOLDERS = { films: 'films', outputs: 'outputs', sounds: '
 export const DEFAULTS = (base = baseDir()) => ({
   port: PORT,
   agentName: 'Claude',
+  // local addition: the crew (Director + agents). Off: review buttons wake the Claude conversation editing the film (server/events.js)
+  crew: false,
   outputsDir: path.join(base, 'outputs'),
   soundLibDir: path.join(base, 'sounds'),
   archiveDir: path.join(base, 'archive'),
@@ -107,6 +109,7 @@ export function config() {
 }
 // the shapes every route relies on (a "roots" that is not a list used to break every request until config.json was fixed by hand)
 function normalise(c, port) {
+  c.crew = c.crew === true;
   c.agentName = typeof c.agentName === 'string' && c.agentName.trim() ? c.agentName.trim().slice(0, 40) : 'Claude';
   c.roots = (Array.isArray(c.roots) ? c.roots : []).filter(r => r && typeof r.path === 'string' && r.path)
     .map(r => ({ ...r, type: ['container', 'project', 'media'].includes(r.type) ? r.type : 'container', enabled: r.enabled !== false }));

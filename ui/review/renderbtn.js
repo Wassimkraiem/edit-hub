@@ -24,7 +24,7 @@ export function createRenderButton(p, { notes }) {
   const off = onHubEvent('job', ev => {
     const j = ev?.job; if (!j || j.project !== id) return;
     const was = job; job = j; show();
-    if (j.state === 'done' && was?.state !== 'done') toast(h('span', {}, `Render finished: ${j.output}${j.copiedTo ? ` · copy: ${j.copiedTo}` : ''} `, h('a', { href: `#/review/${id}/${encodeURIComponent(j.output)}` }, 'watch')));
+    if (j.state === 'done' && was?.state !== 'done') toast(h('span', {}, `Render finished: ${j.output}${j.copiedTo ? ` · copy: ${j.copiedTo}` : ''} `, h('a', { href: `#/editor/${id}/${encodeURIComponent(j.output)}` }, 'watch')));
     if (j.state === 'done' && j.copyError && was?.state !== 'done') toast('Could not copy: ' + j.copyError, true);
     if (j.state === 'failed' && was?.state !== 'failed') toast('Render failed: ' + (j.error || ''), true);
   });

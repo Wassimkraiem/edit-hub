@@ -1,0 +1,17 @@
+{
+ "title": "mate-style film",
+ "status": "in-progress",
+ "live": {
+  "page": "comp.html",
+  "audio": "audio/mix.wav",
+  "dur": 10,
+  "fps": 30
+ },
+ "render": {
+  "script": "render.js",
+  "workers": 2,
+  "env": {
+   "DUR": "10"
+  }
+ }
+}

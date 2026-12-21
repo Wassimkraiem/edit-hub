@@ -1,4 +1,4 @@
-import { agentName, sendToDirector } from '../agent.js';
+import { agentName, sendToAgent } from '../agent.js';
 // Notes panel: the draft note being written, the list of notes, edits, statuses, `send to ${agentName()}`.
 import { h, api, toast, confirmBox, pill, TC, AGO } from '../app.js';
 
@@ -193,20 +193,20 @@ export function createNotesPanel(ctx) {
       const el = card(n); cache.set(n.id, { sig: s, el, obj: n, editing: editing === n.id }); return el;
     });
     for (const k of cache.keys()) if (!keep.has(k)) cache.delete(k);
-    if (!shown.length) list.replaceChildren(h('div', { class: 'empty', style: { padding: '18px' } }, notes.length ? 'No notes match this filter.' : 'No notes yet. Click a problem area in the video to place a marker, write your note, then press Enter. Use the tools on the left to draw.'));
+    if (!shown.length) list.replaceChildren(h('div', { class: 'empty', style: { padding: '18px' } }, notes.length ? 'No notes match this filter.' : 'No notes yet. Stop on a frame and draw on it with the tools, or press "Note here". For a whole part, set Start and End first.'));
     else if (els.length !== list.children.length || els.some((e, i) => list.children[i] !== e)) list.replaceChildren(...els);
     if (topChanged) list.scrollTop = 0;
     const open = notes.filter(n => ['open', 'reopened'].includes(n.status)).length;
-    sendBtn.textContent = `Send to Director (${open})`; sendBtn.disabled = !open; ctx.onCount?.(open);
+    sendBtn.textContent = `Send to ${agentName()} (${open})`; sendBtn.disabled = !open; ctx.onCount?.(open);
     const fixed = notes.filter(n => n.status === 'fixed').length;
     tourBtn.hidden = !fixed; tourBtn.textContent = `✓ Check fixes (${fixed})`;
     if (!oldAsked && notes.length) refreshOld(); else drawOld();
   }
   async function send() {
-    // local addition: straight to the Crew's Director, who hands the notes to the agent that made this film
+    // local addition: to the Claude conversation editing this film (or the Director when the crew is on)
     const { text } = await api(`/api/project/${ctx.projectId}/prompt`, { method: 'POST', body: {} });
     sendBtn.disabled = true;
-    try { toast(await sendToDirector('[Edit Hub review notes] Hand these to the crew agent that made this film (or the right style editor).\n\n' + text)); }
+    try { toast((await sendToAgent(ctx.projectId, 'notes', text)).line); }
     catch (e) { toast(e.message, true); try { await navigator.clipboard.writeText(text); toast('Copied to the clipboard instead.'); } catch { } }
     finally { sendBtn.disabled = false; }
   }

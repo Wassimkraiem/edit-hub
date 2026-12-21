@@ -204,3 +204,6 @@ td.nowrap { white-space: nowrap; }
 .render-controls { white-space: normal !important; min-width: 170px; }
 .render-controls button { margin: 2px; padding: 5px 8px; font-size: 12px; }
 .current-render-settings { margin-bottom: 22px; }
+
+/* local addition: the crew switched off (Settings: crew) hides its pages and the Director's busy bar */
+.no-crew [data-nav="crew"], .no-crew [data-nav="scripts"], .no-crew [data-nav="posts"], .no-crew [data-nav="skills"], .no-crew [data-nav="approvals"], .no-crew #convBusy { display: none !important; }

@@ -103,7 +103,8 @@ OpenCode's rules live in `~/.config/opencode/AGENTS.md` (under `$XDG_CONFIG_HOME
 4. Leave a note on a frame, change `film.js` (e.g. a colour), then **🎬 Render** → *Only the fixed parts*: only the
    touched chunks are rendered again → `hello-film_v2.mp4`, and **Watch only the changes** plays them.
 What a film folder must contain for each feature: [docs/PROJECT-CONTRACT.md](docs/PROJECT-CONTRACT.md). New films start
-from [templates/new-film](templates/new-film).
+from [templates/new-film](templates/new-film). Ready-made looks for your own recordings are in [styles](styles/README.md): ask your
+agent for one by name, for example "edit this clip in Mum2Mum glass style".
 
 ## Working with your agent
 1. **Ask** Claude Code or OpenCode for a video. It builds the film from the template.
