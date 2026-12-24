@@ -92,7 +92,7 @@ export async function create(body) {
     if (!chunks.length) throw Object.assign(new Error('Which chunks to re-render is not clear (give notes, seconds or chunks).'), { code: 400 });
     job.chunks = chunks; job.changedRanges = merge(chunks.map(c => [c * rc.chunkSec, Math.min((c + 1) * rc.chunkSec, +rc.env.DUR || Infinity)]));
   } else if (mode === 'full' && !p.studio && !fs.existsSync(path.join(p.path, rc.script)) && typeof liveInfo === 'function' && (await liveInfo(p).catch(() => ({}))).ok) {   // (the render tests load this file without live.js)
-    // local addition: a film page with no render script (the claude-edit harness films): render the page itself on the
+    // local addition: a film page with no render script: render the page itself on the
     // graphics card (server/render_page.py: browsers on the card, its encoder, a third of the processor, n/N progress)
     const li = await liveInfo(p), out = path.join('out', (p.name || 'film') + '.mp4');
     job.mode = 'command'; job.output = out;

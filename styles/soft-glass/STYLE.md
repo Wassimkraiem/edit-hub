@@ -1,18 +1,17 @@
-# Mum2Mum glass
+# Soft glass
 
 A real person talking to the phone, in the shop's soft colours, with Apple-like frosted glass on top: word-by-word
 captions in a glass pill, a slow push-in, soft glass / zoom / light changes between shots, then a card with photos and
-how to order, and a last card with the name. 9:16, up to 100 s once cut (the recording itself can be longer). Plain "Mum2Mum style" means this one;
-the handmade stop-motion look is `mum2mum-felt`.
+how to order, and a last card with the name. 9:16, up to 100 s once cut (the recording itself can be longer).
 
 Follow the editing order of the Edit Hub skill. This file only adds what is special to the style. Speak the user's
 language, in simple words: they may never have edited a video.
 
 ## Steps
 1. **Words.** `python -I "<Edit Hub folder>/styles/transcribe.py" <recording> <words.json> --lang ar`
-   (Tunisian = `ar`; French words are often written wrong). Speech recognition gets dialect wrong: correct what you are
+   (`--lang` is the language spoken; words from another language are often written wrong). Speech recognition gets dialect wrong: correct what you are
    sure of, and show the user the full text so they can fix the rest. Every mistake is visible in the captions.
-2. **Film.** `python "<Edit Hub folder>/styles/mum2mum-glass/new.py" <films folder>/<name> <recording> <words.json>`
+2. **Film.** `python "<Edit Hub folder>/styles/soft-glass/new.py" <films folder>/<name> <recording> <words.json>`
    (films folder: `hub_workspace`).
 3. **Rough cut.** Write the cut into `roughcut.json` (`v1` and `claude.v1`): last clean take of each line, no false
    starts or long silences. `hub_roughcut`, `hub_wait`, stop.
@@ -22,12 +21,12 @@ language, in simple words: they may never have edited a video.
    | Field | Example of the form |
    |---|---|
    | `name` | the shop's name; put `logo.png` (transparent) in the film folder to show the logo instead |
-   | `ask` | `ابعثولنا *ميساج*` (stars = green word) |
+   | `ask` | `Send us a *message*` (stars = green word) |
    | `sizes` | one short line on the sizes |
-   | `phone` | `كلّمونا *<number>*` |
+   | `phone` | `Call us *<number>*` |
    | `facebook`, `instagram` | the page name |
    | `delivery` | one short line, only if they deliver |
-   | `closing` | one or two short lines, e.g. `["من أمّ لأمّ،", "وبكل *حبّ*"]` |
+   | `closing` | one or two short lines, e.g. `["Made by hand,", "with *love*"]` |
    | `handle` | `@name` |
    | `contactAt` | second of the recording where the speaker starts saying how to order; the card covers the rest. `null` = after the last word |
 
@@ -35,7 +34,7 @@ language, in simple words: they may never have edited a video.
 5. **Edit.** In the film folder: `python make_timeline.py` (once, after the approval). Then:
    - look at 3 pictures in `frames/`: natural skin, whites not green or grey.
    - `captions.src.json`: regroup phrases that read badly, put `, 1` on the words that matter (they turn green):
-     `["مرتاحة", 4.92, 1]`. One or two per phrase at most.
+     `["comfortable", 4.92, 1]`. One or two per phrase at most.
    - run `python make_audio.py` after any change to `captions.src.json`, `brand.json`, `photos/` or `logo.png`.
    - later changes to clips go through `hub_timeline`, never by running `make_timeline.py` again.
 6. **Check** stills: `node render.js snap 0.5 3 …` in the film folder with `VIDEOHUB_DIR` set to `<Edit Hub folder>`, one per shot

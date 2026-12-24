@@ -1,4 +1,4 @@
-"""Start a film in a style that has a starter: python new.py <style> <film folder>   (mum2mum-glass has its own new.py)"""
+"""Start a film in a style that has a starter: python new.py <style> <film folder>   (soft-glass has its own new.py)"""
 import json, shutil, sys
 from pathlib import Path
 

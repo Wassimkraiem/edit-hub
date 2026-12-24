@@ -18,7 +18,7 @@ test('styles hold no private path, name, phone number or footage', () => {
     assert.ok(!/\.(mp4|mov|jpe?g|pyc)$/i.test(f), rel);
     if (!/\.(md|js|py|json|html|txt)$/.test(f)) continue;
     const s = fs.readFileSync(f, 'utf8').replace(/ d="[^"]*"/g, '');   // without drawing coordinates
-    assert.doesNotMatch(s, /wassi|kraiem|[a-z]:[\\/](users|videohub)/i, rel);
+    assert.doesNotMatch(s, /@gmail|[a-z]:[\\/](users|videohub)/i, rel);
     if (!/OFL|LICENSE/.test(f)) assert.doesNotMatch(s, /\b\d{2} ?\d{3} ?\d{3}\b/, rel);
   }
 });
@@ -33,9 +33,9 @@ test('every style is in the list, with its guide', () => {
 
 const PY = process.platform === 'win32' ? 'python' : 'python3';
 const tools = run(PY, ['-c', 'import numpy']).status === 0 && run('ffmpeg', ['-version']).status === 0;
-test('mum2mum-glass: recording → film → approved cut → timeline', { skip: !tools && 'needs python with numpy, and ffmpeg' }, () => {
+test('soft-glass: recording → film → approved cut → timeline', { skip: !tools && 'needs python with numpy, and ffmpeg' }, () => {
   const tmp = path.join(root, '.test-tmp', 'styles'); fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
-  const clip = path.join(tmp, 'clip.mp4'), film = path.join(tmp, 'film'), words = path.join(tmp, 'words.json'), py = path.join(styles, 'mum2mum-glass', 'new.py');
+  const clip = path.join(tmp, 'clip.mp4'), film = path.join(tmp, 'film'), words = path.join(tmp, 'words.json'), py = path.join(styles, 'soft-glass', 'new.py');
   assert.equal(run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'testsrc2=s=640x360:d=8:r=30', '-f', 'lavfi', '-i', 'sine=d=8', '-c:a', 'aac', clip]).status, 0);
   fs.writeFileSync(words, JSON.stringify({ words: Array.from({ length: 15 }, (_, i) => ({ t: 'كلمة', s: i * 0.5, e: i * 0.5 + 0.4 })) }));
   let r = run(PY, [py, film, clip, words]); assert.equal(r.status, 0, r.stderr);
@@ -60,11 +60,11 @@ test('mum2mum-glass: recording → film → approved cut → timeline', { skip: 
   const t2 = json(path.join(film, 'timeline.json')).tracks; assert.equal(t2.V2[0].at, 2); assert.ok(t2.V1.filter(c => c.at > 1).every(c => !c.tr));
 });
 
-test('mum2mum-glass: an iPhone HDR recording gets normal colours with any ffmpeg', { skip: !tools && 'needs python with numpy, and ffmpeg' }, () => {
+test('soft-glass: an iPhone HDR recording gets normal colours with any ffmpeg', { skip: !tools && 'needs python with numpy, and ffmpeg' }, () => {
   const tmp = path.join(root, '.test-tmp', 'styles-hdr'), film = path.join(tmp, 'film'), clip = path.join(tmp, 'hdr.mkv'); fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true });
   // HLG mid grey; ffmpeg's own zscale + tonemap gives 182 to 185 for it
   assert.equal(run('ffmpeg', ['-v', 'error', '-f', 'lavfi', '-i', 'color=0x808080:s=360x640:d=2:r=30', '-pix_fmt', 'yuv420p10le', '-vf', 'setparams=color_primaries=bt2020:color_trc=arib-std-b67:colorspace=bt2020nc', '-c:v', 'ffv1', '-color_trc', 'arib-std-b67', '-color_primaries', 'bt2020', '-colorspace', 'bt2020nc', clip]).status, 0);
-  let r = run(PY, [path.join(styles, 'mum2mum-glass', 'new.py'), film, clip]); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /HDR: True/);
+  let r = run(PY, [path.join(styles, 'soft-glass', 'new.py'), film, clip]); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /HDR: True/);
   const { filter } = json(path.join(film, 'footage.json')); assert.doesNotMatch(filter, /zscale/);
   r = run(PY, ['-c', "import make_frames; make_frames.make({'sources': {'cam': {'file': 'raw/hdr.mkv', 'dur': 2}}, 'tracks': {'V1': [{'src': 'cam', 'in': 0, 'out': 1}]}})"], film); assert.equal(r.status, 0, r.stderr);
   const px = spawnSync('ffmpeg', ['-v', 'error', '-i', 'frames/00001.jpg', '-vf', 'scale=1:1,format=rgb24', '-f', 'rawvideo', '-'], { cwd: film }).stdout;

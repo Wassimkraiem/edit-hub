@@ -36,6 +36,6 @@ then change only the `FILM` block in `comp.html`; `canvas.js` and the CSS are th
 
 ## Sound
 One soft whoosh per transition, its loudest point at `move + 0.3`; a click on each cursor click; nothing louder than the voice, no hits.
-MIT sounds that fit are in `<Edit Hub folder>/styles/mum2mum-glass/template/sounds` (`swish/soft`, `whoosh_fast/sleeve`,
+MIT sounds that fit are in `<Edit Hub folder>/styles/soft-glass/template/sounds` (`swish/soft`, `whoosh_fast/sleeve`,
 `pro_tap/soft`). Mix voice and effects into `audio/mix.wav` with ffmpeg at about -14 LUFS, peaks under -1 dB. You cannot hear
 it: ask the user to listen.

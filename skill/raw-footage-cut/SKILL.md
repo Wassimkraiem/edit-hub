@@ -1,6 +1,6 @@
 ---
 name: raw-footage-cut
-description: Cut a raw phone recording (talking head mixed with voice-over, with retakes and false starts) into the clean, snappy pieces for an edit. Picks the on-camera takes, keeps the best take of every repeated line, removes false starts and stutters, shrinks every pause to a breath, and outputs talking-head clips, a tight voice-over WAV and a draft assembly. Use when the user gives raw footage (any language, incl. Tunisian Arabic) and asks to cut it, find the talking heads, clean the voice-over, remove silences or repeats, or make it fast.
+description: Cut a raw phone recording (talking head mixed with voice-over, with retakes and false starts) into the clean, snappy pieces for an edit. Picks the on-camera takes, keeps the best take of every repeated line, removes false starts and stutters, shrinks every pause to a breath, and outputs talking-head clips, a tight voice-over WAV and a draft assembly. Use when the user gives raw footage (any language, including mixed ones) and asks to cut it, find the talking heads, clean the voice-over, remove silences or repeats, or make it fast.
 ---
 
 # Raw footage cut
@@ -26,11 +26,11 @@ without fontconfig. If the user gave a script and says which lines are on camera
 ## 2. Transcribe (word timestamps)
 
 ```bash
-python -I "<SKILL_DIR>/scripts/transcribe.py" "$SRC" transcript.json --lang ar
-python -I "<SKILL_DIR>/scripts/transcribe.py" "$SRC" end.json --lang ar --from 140   # re-run a garbled region
+python -I "<SKILL_DIR>/scripts/transcribe.py" "$SRC" transcript.json --lang en
+python -I "<SKILL_DIR>/scripts/transcribe.py" "$SRC" end.json --lang en --from 140   # re-run a garbled region
 ```
 
-`large-v3` is the default (accurate on Tunisian/Arabic-French code-switching; `--model medium`
+`large-v3` is the default (accurate on speech that mixes languages; `--model medium`
 is faster but garbles). Leave `--lang` out to auto-detect. If the output says
 "شكرا للمشاهدة" / "اشتركوا في القناة" / "موسيقى", Whisper is hallucinating on bad input.
 Word `s` times often swallow the pause before the word, so snap cuts to silences (step 4).
@@ -39,8 +39,8 @@ Word `s` times often swallow the pause before the word, so snap cuts to silences
 
 Read the transcript in order and mark:
 - **Retakes**: the same line said 2+ times → keep the **last complete, clean** take.
-- **False starts**: a phrase that stops and restarts ("ومن هك ومن record هيك") → cut the abandoned part.
-- **Stutters** ("the the", "اسمها اسمها") → keep one. Emphatic repetition is not a mistake.
+- **False starts**: a phrase that stops and restarts ("so you open, so first you open the app") → cut the abandoned part.
+- **Stutters** ("the the", "called called") → keep one. Emphatic repetition is not a mistake.
 - **Talking heads**: the on-camera lines. A long on-camera take with a long pause inside can be
   split into two talking-head clips (that is how "3 cuts" usually appears).
 
@@ -89,10 +89,10 @@ Outputs `NN_<name>.mp4` (talking heads, original framing and audio), `NN_<name>.
 ## 6. Verify (required)
 
 ```bash
-python -I "<SKILL_DIR>/scripts/transcribe.py" "<out_dir>/00_draft_assembly.mp4" check.json --lang ar
+python -I "<SKILL_DIR>/scripts/transcribe.py" "<out_dir>/00_draft_assembly.mp4" check.json --lang en
 ```
 
 Check every line appears once, in order, nothing repeated and no ending cut off. A quiet last
-word ("انتي") gets eaten when its span end sits before it; extend that span end by 0.1–0.2 s and
+word gets eaten when its span end sits before it; extend that span end by 0.1–0.2 s and
 re-cut. Then report: the take table, the length before and after, the output paths, and that the joins
 were checked by transcript, not by ear.

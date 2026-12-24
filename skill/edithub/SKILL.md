@@ -1,6 +1,6 @@
 ---
 name: edithub
-description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user hands over a recording to edit, or asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to Claude", the render queue, or pastes a "Edit Hub: N notes on …" message; for a named look or style ("Mum2Mum style", "which styles are there?"); and to cut a raw recording or take a reference video apart.
+description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user hands over a recording to edit, or asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to Claude", the render queue, or pastes a "Edit Hub: N notes on …" message; for a named look or style ("Soft glass style", "which styles are there?"); and to cut a raw recording or take a reference video apart.
 ---
 
 # Edit Hub workflow
@@ -17,7 +17,7 @@ named: `hub_workspace()`, then open the address it prints. The server stops 2 mi
 call starts it again.
 
 ## Styles
-When the user names a look ("Mum2Mum style"), asks which styles exist, or has no look in mind, read
+When the user names a look ("Soft glass style"), asks which styles exist, or has no look in mind, read
 `{{VIDEOHUB_DIR}}/styles/README.md`, then only the `STYLE.md` of the one they pick, and follow it. `<Edit Hub folder>` in those files is
 `{{VIDEOHUB_DIR}}`. A style only decides how things look, move and sound: the stages and reviews below stay. Never change
 the files under `styles/` for one film; change the film's own copy.

@@ -18,6 +18,6 @@ functions that are there (`rrect`, `text`, `mix`, `ease`, `back`); its words and
 1. Follow the editing order of the Edit Hub skill up to the approved cut.
 2. Time the scenes on the spoken words. Replace `face()` (a grey placeholder) with the speaker's cut-out frames, or remove it.
 3. Sound: a whoosh on each morph and zoom, a pop when a title lands, soft ticks while a number climbs, 12-18 dB under the voice.
-   `make-audio.js` writes a placeholder; MIT sounds are in `<Edit Hub folder>/styles/mum2mum-glass/template/sounds`.
+   `make-audio.js` writes a placeholder; MIT sounds are in `<Edit Hub folder>/styles/soft-glass/template/sounds`.
 4. Set the length: `DUR` in `film.js` and `render.env.DUR` with `hub_project`. Check stills (`node render.js snap 1 2 …` with
    `VIDEOHUB_DIR` set to `<Edit Hub folder>`), then `hub_live`, `hub_wait`, stop. The user presses render.

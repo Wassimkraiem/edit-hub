@@ -1,4 +1,4 @@
-// Mum2Mum glass: a talking recording in the shop's soft colours, with Apple-like frosted glass.
+// Soft glass: a talking recording in the shop's soft colours, with Apple-like frosted glass.
 // Pure function of t: no state between frames, no Date, no random.
 // Where everything sits is timeline.json (drawn by vhtimeline.js): shots on V1, the end cards on V2, the voice on A1.
 // What the cards say is brand.json. This file only says what the shots, cards, captions and transitions look like.

@@ -5,7 +5,7 @@ One folder per look. When the user names a style, or asks which ones exist, use 
 
 | Style | Look | Use it for | Needs |
 |---|---|---|---|
-| `mum2mum-glass` | a real person talking, soft cream and green, frosted-glass captions, photo and contact cards | product and shop videos filmed on a phone, 9:16, up to 100 s once cut; "Mum2Mum style" | Python with numpy (captions: faster-whisper) |
+| `soft-glass` | a real person talking, soft cream and green, frosted-glass captions, photo and contact cards | product and shop videos filmed on a phone, 9:16, up to 100 s once cut; "Soft glass style" | Python with numpy (captions: faster-whisper) |
 | `blue-canvas` | a matte blue canvas in one take, real windows and cards that morph into each other, cursors | tech explainers, 9:16 | Python |
 | `design-canvas` | the same engine as a design tool: artboards, link lines, captions as text layers, the head as a layer | tech explainers about tools, design, code, 9:16 | Python |
 | `morph` | matte blue, big titles, one orange accent, every shape turns into the next | short talks with one idea per beat, 9:16 | Python |

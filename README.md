@@ -31,11 +31,11 @@ it switches itself off.
 
 ## Styles
 
-![Mum2Mum glass captions and end card, blue canvas, design canvas, morph](docs/screenshots/styles.png)
+![Soft glass captions and end card, blue canvas, design canvas, morph](docs/screenshots/styles.png)
 
 | Style | Good for | Good to know |
 |---|---|---|
-| **Mum2Mum glass** | product and shop videos filmed on a phone: glass captions, photo and contact cards | ready to use; the finished cut can be up to 100 seconds |
+| **Soft glass** | product and shop videos filmed on a phone: glass captions, photo and contact cards | ready to use; the finished cut can be up to 100 seconds |
 | **Blue canvas** | tech explainers: windows and cards that turn into each other | a starting point: you bring screen captures and a cut-out of the speaker |
 | **Design canvas** | explainers about tools, design or code | same as blue canvas |
 | **Morph** | short talks with one idea at a time | you bring a cut-out of the speaker |
@@ -75,7 +75,7 @@ to itself. You can also run setup yourself: double-click `SETUP.cmd` on Windows,
 ## Your first video
 Say this in Claude Code, with the path of your own recording:
 
-> Edit this clip in Mum2Mum glass style: C:\Videos\my-clip.mp4
+> Edit this clip in Soft glass style: C:\Videos\my-clip.mp4
 
 1. **Words and cut.** Claude shows you the text it heard, so you can correct it, then opens the cut in Edit Hub. The first
    time, it downloads a speech model of about 3 GB. Fix the cut and press **Cut is good → edit it**.
@@ -91,7 +91,7 @@ To look around without a recording, say "open the example film in Edit Hub" (set
 | You want | Say |
 |---|---|
 | See your films | "open Edit Hub" |
-| Start an edit | "edit this clip in Mum2Mum glass style:" and the path of the recording |
+| Start an edit | "edit this clip in Soft glass style:" and the path of the recording |
 | A video with no recording | "make a 30-second explainer about …" |
 | Go back to an edit, also from another chat or account | "continue my edit" and the name of the film |
 | Let it finish alone | "do everything" |
