@@ -8,7 +8,7 @@
 //   node scripts/init-config.mjs [--workspace <folder>] [--watch <folder>]... [--encoder auto|nvenc|amf|qsv|x264]
 //                                [--dry-run]                  write config.json (+ create the workspace folders)
 //   node scripts/init-config.mjs --example                    copy examples\hello-film into the films folder (once)
-//   --data <folder>  another data folder than <VideoHub>\data (tests)
+//   --data <folder>  another data folder than <Edit Hub>\data (tests)
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,7 +20,7 @@ export const HUB = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const low = p => IS_WIN ? path.resolve(p).toLowerCase() : path.resolve(p);
 const inside = (c, p) => { const r = path.relative(low(p), low(c)); return !r || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
 
-export const README = `This is your VideoHub workspace: everything VideoHub makes lives here.
+export const README = `This is your Edit Hub workspace: everything Edit Hub makes lives here.
 
 films        your film projects, one folder per film (your coding agent builds new films here)
 outputs      every finished render, one folder per day (hard links: no extra disk space)
@@ -28,17 +28,17 @@ sounds       your own music beds and sound effects, for "Add sound" in the revie
 thumbnails   thumbnails that do not belong to one film (Thumbnail Studio)
 archive      old versions moved here by Disk cleanup instead of being deleted
 
-VideoHub never deletes anything here by itself. Settings > Folders shows and changes each folder.
+Edit Hub never deletes anything here by itself. Settings > Folders shows and changes each folder.
 `;
 
 // null when the folder can be the workspace, else why not (plain words for setup)
 export function checkWorkspace(p, hubDir = HUB) {
-  const example = IS_WIN ? 'D:\\Videos\\VideoHub' : '/home/me/Videos/VideoHub';
+  const example = IS_WIN ? 'D:\\Videos\\EditHub' : '/home/me/Videos/EditHub';
   if (typeof p !== 'string' || !p.trim()) return 'Type a folder, for example ' + example + '.';
   p = p.trim().replace(/^"(.*)"$/, '$1');
   if (!path.isAbsolute(p)) return 'Type a full path, for example ' + example + '.';
   const r = path.resolve(p);
-  if (low(path.parse(r).root) === low(r)) return 'Pick a folder, not a whole drive or filesystem root (for example ' + path.join(r, 'VideoHub') + ').';
+  if (low(path.parse(r).root) === low(r)) return 'Pick a folder, not a whole drive or filesystem root (for example ' + path.join(r, 'EditHub') + ').';
   if (inside(r, hubDir)) return 'Pick a folder outside the Edit Hub program folder (updates replace that folder).';
   let a = r; while (!fs.existsSync(a)) { const up = path.dirname(a); if (up === a) return 'The drive ' + path.parse(r).root + ' does not exist on this PC.'; a = up; }
   try { if (!fs.statSync(a).isDirectory()) return a === r ? 'That is a file, not a folder.' : a + ' is a file, not a folder.'; } catch { return 'That folder cannot be read.'; }

@@ -1,17 +1,17 @@
 // Renders the film to MP4 in 2-second chunks with headless Edge/Chrome (puppeteer-core) + ffmpeg.
 //
 //   node render.js [workers]          → render/chunks/c_000.mp4 … (+ render/video.mp4 and render/<name>.mp4 when run by hand)
-//   ONLY=2,3 node render.js           → re-renders only chunks 2 and 3 (VideoHub's partial re-render)
+//   ONLY=2,3 node render.js           → re-renders only chunks 2 and 3 (Edit Hub's partial re-render)
 //   PREVIEW=1 node render.js          → half size, 30 fps, render/preview/video.mp4 (quick look)
 //   node render.js snap 1.5 4 8.2     → snaps/<t>.jpg stills
 //
-// What VideoHub reads from this file (docs/PROJECT-CONTRACT.md): FPS, CH (frames per chunk) and the word "chunks" make
+// What Edit Hub reads from this file (docs/PROJECT-CONTRACT.md): FPS, CH (frames per chunk) and the word "chunks" make
 // it a chunked ("family A") script; process.env.ONLY means it can re-render single chunks; VW/VH give the size;
-// PAGE is the page it opens. VideoHub runs it as `node render.js <workers>` in this folder with DUR, WK, ONLY, PREVIEW,
+// PAGE is the page it opens. Edit Hub runs it as `node render.js <workers>` in this folder with DUR, WK, ONLY, PREVIEW,
 // FPS and VIDEOHUB_ENCODER in the environment, then joins the chunks and adds the sound itself (audio/mix.wav, or
 // .videohub/project.json render.mux). Keep those names if you adapt this script.
 //
-// Speed (docs/RENDER-SPEED.md in the VideoHub folder):
+// Speed (docs/RENDER-SPEED.md in the Edit Hub folder):
 // - Frames: when the page has one canvas of exactly VW x VH that holds the whole picture (this template does), its
 //   pixels are read straight from the canvas, handed to a Web Worker and sent to this script over a local WebSocket;
 //   ffmpeg gets raw RGBA (lossless, no JPEG). Any other page is captured as PNG screenshots (also lossless).
@@ -23,7 +23,7 @@ const fs = require('fs'), path = require('path'), os = require('os');
 const { spawn, spawnSync, execFileSync } = require('child_process');
 const { pathToFileURL } = require('url');
 
-// a package from this folder's node_modules, else the one VideoHub ships with (VIDEOHUB_DIR is set by the queue)
+// a package from this folder's node_modules, else the one Edit Hub ships with (VIDEOHUB_DIR is set by the queue)
 function load(name, near) {
   const tries = [() => require(name)];
   for (const d of [process.env.VIDEOHUB_DIR, process.env.VIDEOHUB_HOME, near].filter(Boolean)) tries.push(() => require(require.resolve(name, { paths: [d] })));
@@ -32,7 +32,7 @@ function load(name, near) {
 }
 function loadPuppeteer() {
   const p = load('puppeteer-core'); if (p) return p;
-  console.error('puppeteer-core not found: run "npm install" in this folder (or render through VideoHub, which ships it).');
+  console.error('puppeteer-core not found: run "npm install" in this folder (or render through Edit Hub, which ships it).');
   process.exit(2);
 }
 // the browser: CHROME env (the film's own choice), else the hub's browser (VIDEOHUB_BROWSER), else Edge/Chrome/Chromium
@@ -58,7 +58,7 @@ const PAGE = process.env.PAGE || 'index.html';
 const fps = PREVIEW ? Math.min(FPS, 30) : FPS, scale = PREVIEW ? 0.5 : 1, TOTAL = Math.round(DUR * fps);
 const OUT = PREVIEW ? path.resolve('render/preview') : path.resolve('render/chunks');
 
-// ---------- encoders (the same table as VideoHub's server/encoders.js; quality checked against a lossless reference)
+// ---------- encoders (the same table as Edit Hub's server/encoders.js; quality checked against a lossless reference)
 const ENCODER_ARGS = {
   nvenc: [['-c:v', 'h264_nvenc', '-preset', 'p7', '-tune', 'hq', '-rc', 'vbr', '-cq', '20', '-b:v', '0', '-maxrate', '250M', '-bufsize', '500M', '-level', '5.2', '-spatial-aq', '1', '-temporal-aq', '1', '-rc-lookahead', '32', '-bf', '3', '-b_ref_mode', 'middle']],
   amf: [['-c:v', 'h264_amf', '-usage', 'transcoding', '-quality', 'quality', '-rc', 'cqp', '-qp_i', '14', '-qp_p', '16', '-qp_b', '18', '-bf', '3'],
@@ -284,9 +284,9 @@ async function shotChunk(w, a, b, tmp, hold) {
   const chunkFrames = PREVIEW ? TOTAL : CH, nCh = Math.ceil(TOTAL / chunkFrames);
   const cf = c => path.join(OUT, `c_${String(c).padStart(3, '0')}.mp4`);
   const only = !PREVIEW && process.env.ONLY ? process.env.ONLY.split(',').map(Number) : null;
-  // a chunk already on disk is kept (a stopped render resumes); VideoHub moves the chunks it wants again out of the way
+  // a chunk already on disk is kept (a stopped render resumes); Edit Hub moves the chunks it wants again out of the way
   const queue = []; for (let c = 0; c < nCh; c++) if ((PREVIEW || !fs.existsSync(cf(c))) && (!only || only.includes(c))) queue.push(c);
-  console.log(`${queue.length}/${nCh} chunks to render`);   // VideoHub reads this line and the "chunk N ok — D done" ones for its progress bar
+  console.log(`${queue.length}/${nCh} chunks to render`);   // Edit Hub reads this line and the "chunk N ok — D done" ones for its progress bar
   if (!queue.length) { console.log('done 0s'); return; }
   ENC = pickEncoder(); console.log(`encoder: ${ENC.name} (${ENC.args[1]})`);
   const sockets = process.env.VIDEOHUB_TRANSPORT === 'png' ? null : await frameServer().catch(e => { console.log('frames: PNG screenshots (' + e.message + ')'); return null; });
@@ -325,7 +325,7 @@ async function shotChunk(w, a, b, tmp, hold) {
 
   if (PREVIEW) { fs.renameSync(cf(0), path.join(OUT, 'video.mp4')); console.log('preview done: render/preview/video.mp4'); return; }
   if (only) { console.log('partial done'); return; }
-  // joined picture (VideoHub joins the chunks again itself; this is for running the script by hand)
+  // joined picture (Edit Hub joins the chunks again itself; this is for running the script by hand)
   fs.writeFileSync('render/list.txt', Array.from({ length: nCh }, (_, c) => `file '${cf(c).split(path.sep).join('/')}'`).join('\n'));
   execFileSync(FFMPEG, ['-y', '-loglevel', 'error', '-f', 'concat', '-safe', '0', '-i', 'render/list.txt', '-c', 'copy', 'render/video.mp4']);
   if (!process.env.VIDEOHUB_JOB && fs.existsSync('audio/mix.wav')) {

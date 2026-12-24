@@ -1,5 +1,5 @@
 // Programs that hold a lot of RAM next to a render (an Android emulator once held 7.4 GB of a 16 GB PC during a render).
-// Renders, system services, agent apps and VideoHub are left out; the user decides what to close.
+// Renders, system services, agent apps and Edit Hub are left out; the user decides what to close.
 import { OS, processList } from './platform.js';
 
 const NAMES = {
@@ -37,13 +37,13 @@ async function scan() {
   try {
     const rows = await processList(); if (!rows) return null;
     const byPid = new Map(rows.map(r => [r.pid, r]));
-    // a browser process belongs to a headless render (or the VideoHub window) when the top process of its tree says so
+    // a browser process belongs to a headless render when the top process of its tree says so
     const top = r => { let x = r, k = 0; while (k++ < 20) { const up = byPid.get(x.ppid), family = browserFamily(processKey(x.name)); if (!up || (up.name !== x.name && (!family || browserFamily(processKey(up.name)) !== family))) return x; x = up; } return x; };
     const groups = new Map();
     for (const r of rows) {
       const key = processKey(r.name), family = browserFamily(key);
       if (!key || SKIP.has(key)) continue;
-      if (family && (top(r).headless || /--headless|--app=http:\/\/127\.0\.0\.1/.test(top(r).cmd || ''))) continue;
+      if (family && (top(r).headless || /--headless/.test(top(r).cmd || ''))) continue;
       const name = NAMES[family || key] || r.name.replace(/\.exe$/i, '');
       const g = groups.get(name) || { name, bytes: 0, procs: 0 };
       g.bytes += r.rssBytes || 0; g.procs++; groups.set(name, g);

@@ -10,7 +10,7 @@ import { md } from './md.js';
 
 const LS = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
 const MIC = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
-const OLD_SERVER = 'Edit Hub\'s server is still running the old version. Close every Edit Hub window, wait two minutes, then open Edit Hub again.';
+const OLD_SERVER = 'Edit Hub\'s server is still running the old version. Close every Edit Hub page, wait two minutes, then ask Claude to open Edit Hub again.';
 const LABEL = { 'CLAUDE.md': 'Director instructions', 'channel.md': 'Channel profile', 'brand.md': 'Brand kit', 'settings.json': 'Settings', 'voice-words.txt': 'Voice words' };
 const usageText = u => { if (!u) return ''; const at = s => s ? new Date(s * 1000).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : ''; return [u.fiveHour != null && `5-hour ${u.fiveHour}%` + (u.fiveHourResets ? ` (resets ${at(u.fiveHourResets)})` : ''), u.week != null && `week ${u.week}%` + (u.weekResets ? ` (resets ${at(u.weekResets)})` : '')].filter(Boolean).join(' · '); };
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();

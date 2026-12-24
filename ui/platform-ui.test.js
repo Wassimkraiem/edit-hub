@@ -48,7 +48,7 @@ test('systems without affinity show the reason and retain RAM and priority prote
   const p = panel({ cpuAffinity: false, cpuLimitReason: 'CPU limit not available on this system' });
   const fields = descendants(p).map(n => n['data-guard-setting']).filter(Boolean);
   assert.ok(!fields.includes('CapActive')); assert.ok(!fields.includes('SlowCapPct'));
-  for (const field of ['LowPrio', 'PauseMB', 'CriticalMB', 'Startup']) assert.ok(fields.includes(field));
+  for (const field of ['LowPrio', 'PauseMB', 'CriticalMB']) assert.ok(fields.includes(field));
   assert.match(textOf(p), /CPU limit not available/); assert.doesNotMatch(textOf(p), /every core|90% of the cores/);
 });
 

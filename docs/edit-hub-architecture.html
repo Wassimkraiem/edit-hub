@@ -52,7 +52,7 @@ footer p { font-size: 0.85rem; color: var(--muted); }
 
   <section>
     <h2>The big picture</h2>
-    <p>Three layers. The browser page is only a window. The Edit Hub server (Node, on 127.0.0.1) owns the files, the queue and the Director. Claude Code does all the thinking and editing, as one Director process with crew agents under it.</p>
+    <p>Three layers. The browser page, opened by Claude, is only a view. The Edit Hub server (Node, on 127.0.0.1) owns the files, the queue and the Director. Claude Code does all the thinking and editing, as one Director process with crew agents under it.</p>
     <div class="diagram"><pre class="mermaid">
 flowchart LR
   U([You: voice, text, a dropped video]) --> UI[Browser page<br/>vanilla JS, no build]

@@ -46,19 +46,7 @@ test('macOS folders and browser discovery use system and user Applications indep
 test('macOS login services find Homebrew media tools with a minimal PATH', async () => {
   const h = harness({ env: { PATH: '/usr/bin:/bin' }, files: { '/opt/homebrew/bin/ffmpeg': 'binary', '/usr/local/bin/ffprobe': 'binary' } });
   assert.equal(h.findTool('ffmpeg'), '/opt/homebrew/bin/ffmpeg'); assert.equal(h.TOOLS.ffmpeg, '/opt/homebrew/bin/ffmpeg');
-  assert.equal(h.TOOLS.ffprobe, '/usr/local/bin/ffprobe'); await h.setAutostart(true);
-  const plist = h.files.get('/Users/me/Library/LaunchAgents/com.edithub.hub.plist').text;
-  assert.match(plist, /<key>PATH<\/key><string>\/usr\/bin:\/bin:\/opt\/homebrew\/bin:\/usr\/local\/bin:/);
-});
-
-test('macOS opens app windows by bundle path and falls back to the default browser', async () => {
-  const chrome = '/Users/me/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-  const h = harness({ files: { [chrome]: 'binary' } }); await h.openUrlWindow('http://127.0.0.1:7799');
-  assert.equal(h.spawned[0].file, 'open'); assert.deepEqual(h.spawned[0].args, ['-na', '/Users/me/Applications/Google Chrome.app', '--args', '--app=http://127.0.0.1:7799']);
-  const fallback = harness(); await fallback.openUrlWindow('http://127.0.0.1:7799');
-  assert.deepEqual(fallback.spawned[0].args, ['http://127.0.0.1:7799']);
-  const override = harness({ env: { VIDEOHUB_BROWSER: '/custom/browser' }, files: { '/custom/browser': 'binary' } });
-  await override.openUrlWindow('http://127.0.0.1:7799'); assert.equal(override.spawned[0].file, '/custom/browser');
+  assert.equal(h.TOOLS.ffprobe, '/usr/local/bin/ffprobe');
 });
 
 test('macOS reveals files with open -R and opens media through the default app', async () => {
@@ -125,23 +113,3 @@ test('macOS disk information shares df byte conversion and Stop handles the full
   await h.killTree(100); assert.deepEqual(h.delays, [3000]); assert.deepEqual(h.signals, [[-100, 'SIGTERM'], [101, 'SIGTERM'], [100, 'SIGTERM'], [-100, 'SIGKILL'], [101, 'SIGKILL'], [100, 'SIGKILL']]);
 });
 
-test('macOS LaunchAgent autostart requires an owned plist and loaded service and disables by bootout plus Trash', async () => {
-  const file = '/Users/me/Library/LaunchAgents/com.edithub.hub.plist', h = harness({ hubDir: '/opt/VideoHub & review' });
-  assert.equal(await h.getAutostart(), false); await h.setAutostart(true);
-  const plist = h.files.get(file).text; assert.match(plist, /<key>RunAtLoad<\/key><true\/>/); assert.match(plist, /<key>ProgramArguments<\/key><array>/);
-  assert.match(plist, /<key>EnvironmentVariables<\/key><dict><key>PATH<\/key><string>\/opt\/homebrew\/bin:\/usr\/local\/bin:\/usr\/bin:/);
-  assert.match(plist, /\/opt\/VideoHub &amp; review\/server\/hub.js/); assert.equal(await h.getAutostart(), true);
-  assert.deepEqual(h.calls.find(c => c.args[0] === 'bootstrap').args, ['bootstrap', 'gui/501', file]);
-  await h.setAutostart(true); assert.equal(h.calls.filter(c => c.args[0] === 'bootstrap').length, 1);
-  await h.setAutostart(false); assert.deepEqual(h.calls.find(c => c.args[0] === 'bootout').args, ['bootout', 'gui/501', file]);
-  assert.equal(h.files.has(file), false); assert.equal(await h.getAutostart(), false);
-  const foreign = harness({ files: { [file]: 'another install' } }); foreign.setLoaded(true);
-  assert.equal(await foreign.getAutostart(), false); await assert.rejects(foreign.setAutostart(true), /another install/); assert.equal(foreign.calls.length, 0);
-  const notLoaded = harness({ files: { [file]: plist }, hubDir: '/opt/VideoHub & review' }); assert.equal(await notLoaded.getAutostart(), false);
-});
-
-test('macOS failed startup registration stays observable and missing login ownership is refused', async () => {
-  const h = harness({ answer: () => ({ code: 113, stdout: '', stderr: 'No GUI session' }) });
-  await assert.rejects(h.setAutostart(true), /Could not enable login startup/); assert.equal(await h.getAutostart(), false);
-  const unknown = harness({ uid: null }); await assert.rejects(unknown.setAutostart(true), /login user is unavailable/); assert.equal(unknown.files.has('/Users/me/Library/LaunchAgents/com.edithub.hub.plist'), false);
-});

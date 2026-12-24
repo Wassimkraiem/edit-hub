@@ -179,13 +179,8 @@ test('Linux external Trash uses its mount and refuses unknown ownership instead 
   assert.equal((await refused.trash([source]))[0].ok, false); assert.equal(refused.files.has(source), true); assert.equal(refused.renames.length, 0);
 });
 
-test('Linux launcher, shell and autostart entries keep arguments separate and identify their install', async () => {
+test('Linux shell commands keep their arguments and renders get their own process group', async () => {
   const h = harness({ tools: ['chromium'] });
   assert.deepEqual(h.shellCommand('node render.js "a b"'), { file: '/bin/sh', args: ['-c', 'node render.js "a b"'], opts: {} });
   assert.equal(h.renderSpawnOptions.detached, true);
-  await h.openUrlWindow('http://127.0.0.1:7799'); assert.deepEqual(h.spawned[0].args, ['--app=http://127.0.0.1:7799']);
-  await h.setAutostart(true); assert.equal(await h.getAutostart(), true);
-  const entry = h.files.get('/home/me/.config/autostart/edithub.desktop').text;
-  const node = '"' + process.execPath.replace(/[%]/g, '%%').replace(/[\\"$`]/g, '\\$&') + '"';
-  assert.ok(entry.includes('Exec=' + node + ' "/opt/videohub/scripts/install.mjs" open --server\n')); assert.match(entry, /X-EditHub-Install=\/opt\/videohub\n/);
 });

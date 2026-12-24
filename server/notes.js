@@ -239,7 +239,7 @@ export function bulk(p, action, ids) {
 // the short message the user pastes into the chat ("Send to Claude")
 export function prompt(p, ids) {
   const open = list(p).filter(n => ids ? ids.includes(n.id) : isOpenNote(n));
-  return `VideoHub: ${open.length} note${open.length === 1 ? '' : 's'} on "${p.title || p.name}" (${open.map(n => '#' + n.id).join(', ')}).\n`
+  return `Edit Hub: ${open.length} note${open.length === 1 ? '' : 's'} on "${p.title || p.name}" (${open.map(n => '#' + n.id).join(', ')}).\n`
     + `Project folder: ${p.path}\n`
     + `Get them with hub_notes({project: ${JSON.stringify(p.path)}}), fix the code (the open live preview reloads itself) and mark each note with hub_note_update. DO NOT RENDER: render only with hub_render when the user asks for a render. `
     + `If this chat does not know the project yet, first read the STATE.md / CLAUDE.md / README files in its folder.`;

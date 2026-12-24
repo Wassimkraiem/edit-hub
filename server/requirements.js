@@ -1,6 +1,6 @@
 // local addition: what the Crew needs, checked and set up from the Crew page. Claude Code (installed and logged in:
 // a Claude subscription or account), ffmpeg, Python with faster-whisper, and the Whisper model for the voice input.
-// The model is downloaded here (into the usual Hugging Face cache), never shipped with VideoHub. Quick setup does
+// The model is downloaded here (into the usual Hugging Face cache), never shipped with Edit Hub. Quick setup does
 // the parts that can be done for you; logging in happens in the Director's terminal (claude auth login).
 import fs from 'node:fs';
 import path from 'node:path';
@@ -31,7 +31,7 @@ export async function check() {
   const items = [
     { id: 'claude', label: 'Claude Code installed', ok: !!claude, detail: claude || 'Install it from claude.ai/install (or the Claude desktop app), then check again.' },
     { id: 'login', label: 'Logged in to Claude', ok: !!login?.loggedIn, detail: login?.loggedIn ? (login.authMethod === 'claude.ai' ? 'Claude subscription' : login.authMethod || 'logged in') : 'Press "Log in to Claude": it opens the sign-in in your browser.' },
-    { id: 'ffmpeg', label: 'ffmpeg', ok: ff.ok, detail: ff.ok ? ff.out.split('\n')[0].slice(0, 80) : 'VideoHub\'s setup installs it; or install ffmpeg and check again.' },
+    { id: 'ffmpeg', label: 'ffmpeg', ok: ff.ok, detail: ff.ok ? ff.out.split('\n')[0].slice(0, 80) : 'EditHub\'s setup installs it; or install ffmpeg and check again.' },
     { id: 'python', label: 'Python with faster-whisper (voice input)', ok: py.ok, detail: py.ok ? 'faster-whisper ' + py.out.trim() : 'Quick setup installs it (needs Python 3.10+ from python.org).' },
     { id: 'model', label: `Voice model (${model()})`, ok: modelCached(), detail: modelCached() ? 'downloaded' : 'Quick setup downloads it once (' + (model() === 'large-v3' ? 'about 3 GB' : 'a few hundred MB') + ').' },
   ];

@@ -5,9 +5,16 @@ description: How an agent makes and reviews videos with Edit Hub, the user's loc
 
 # Edit Hub workflow
 
-Edit Hub (installed at `{{VIDEOHUB_DIR}}`, UI http://127.0.0.1:7788) is where the user watches a film, steps through
+Edit Hub (installed at `{{VIDEOHUB_DIR}}`, a web page at http://127.0.0.1:7790) is where the user watches a film, steps through
 frames, draws on them and leaves notes, and where renders are queued one at a time with CPU/RAM protection.
 **The user's rule: a film is reviewed in Edit Hub's live preview first and rendered only when the user asks.**
+
+## Opening Edit Hub
+Edit Hub is a web page and has no window of its own: **you open it.** The `hub_*` tools start the server when it is off and print
+the page's address. Open that address in your browser pane and keep the tab; when a page is already open, the tools switch it
+to the right film by themselves. With no browser tool (a plain terminal), give the user the link. "Open Edit Hub" with no film
+named: `hub_workspace()`, then open the address it prints. The server stops 2 minutes after the last page closes; any `hub_*`
+call starts it again.
 
 ## Styles
 When the user names a look ("Mum2Mum style"), asks which styles exist, or has no look in mind, read
@@ -64,11 +71,11 @@ The Claude conversation is the editor; there is no Director. Edit Hub is only wh
   for the other chat (another Claude account, Codex…) from "Continue in another chat" on the Edit page; an agent without
   the MCP server runs the same tools as `node "<Edit Hub folder>/server/cli.js" <tool> "<film folder>"`.
 
-## Tools (MCP server `videohub`)
+## Tools (MCP server `edithub`)
 
 | Tool | Use |
 |---|---|
-| `hub_live({project?, open?})` | Open the film in the live preview — it plays from its code, no render. Call it as soon as a new film plays, then stop and wait for the user's notes. |
+| `hub_live({project?, open?})` | Show the film in the live preview — it plays from its code, no render — and get its address. Call it as soon as a new film plays, then stop and wait for the user's notes. |
 | `hub_timeline({project?, set?, open?})` | Films on a timeline (`timeline.json`): read every clip on every track before you touch the film; `set` (with the `rev` you read) saves a whole new timeline (e.g. your animation clips on V2+), `open:true` opens the Edit page where the user cuts, trims and moves clips by hand. Never move his clips back. |
 | `hub_roughcut({project?, open?})` | Rough cut review: opens the Edit page on your `roughcut.json`; with `open:false` reads the user's edit list and whether it is approved. |
 | `hub_workspace()` | Where this PC keeps its video work: the workspace, the films folder for new films, the outputs folder. Call it before creating a new film. |
@@ -109,7 +116,7 @@ themselves when it is not running.
 
 ## 2. It plays → open it in Edit Hub and STOP
 
-Call `hub_live({project: "<film folder>"})`. Do **not** render. Then tell the user, **in the user's own language**,
+Call `hub_live({project: "<film folder>"})`. Open the address it prints. Do **not** render. Then tell the user, **in the user's own language**,
 in one or two sentences: the film is open in Edit Hub's live preview; watch it, click on any frame (or draw on it) to
 leave a note, and press **Send to your agent** when done, then paste the message here.
 If `hub_live` says the page cannot play live, fix the page (the reason says what is missing). Only if the user asked

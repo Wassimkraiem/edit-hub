@@ -1,8 +1,8 @@
-// A new film, written as code. Start here; see docs/PROJECT-CONTRACT.md (VideoHub folder) for the rules.
+// A new film, written as code. Start here; see docs/PROJECT-CONTRACT.md (Edit Hub folder) for the rules.
 //
 //   window.renderOut(t)  must draw second t of the film synchronously on the fixed-size canvas (#c, 1920x1080)
 //   window.READY = true  once every asset is loaded (images, fonts, …)
-//   window.VH_SCENES     the film's scenes [{name, t0, t1}] — they show up on VideoHub's timeline
+//   window.VH_SCENES     the film's scenes [{name, t0, t1}] — they show up on Edit Hub's timeline
 //
 // Golden rule: the picture is a pure function of t (no Date.now(), no state carried from frame to frame, no unseeded
 // Math.random()). Then the live preview can jump anywhere, frame stepping works, and a partial re-render of one chunk

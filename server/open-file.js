@@ -10,7 +10,7 @@ export function openPlan(file, how = 'file') {
   if (!['file', 'folder'].includes(how)) throw Object.assign(new Error('Invalid open action'), { code: 400 });
   const target = path.resolve(file);
   let st; try { st = fs.statSync(target); } catch { throw Object.assign(new Error('The file has been moved or deleted. Refresh the list.'), { code: 404 }); }
-  if (how === 'file' && st.isFile() && !OPENABLE.has(path.extname(target).toLowerCase())) throw Object.assign(new Error('Only videos, sounds and pictures can be opened from VideoHub; use "Show in folder".'), { code: 400 });
+  if (how === 'file' && st.isFile() && !OPENABLE.has(path.extname(target).toLowerCase())) throw Object.assign(new Error('Only videos, sounds and pictures can be opened from Edit Hub; use "Show in folder".'), { code: 400 });
   const select = how === 'folder' && st.isFile();
   const { command, args } = fileOpenPlan(target, { select, how });
   return { target, how, select, command, args };

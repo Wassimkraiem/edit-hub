@@ -6,7 +6,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-rem VideoHub setup: uses the installed Node.js runtime directly.
+rem Edit Hub setup: uses the installed Node.js runtime directly.
 node "%~dp0scripts\install.mjs" setup %*
 set "VIDEOHUB_EXIT=%ERRORLEVEL%"
 echo.

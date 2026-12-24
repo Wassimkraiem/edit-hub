@@ -122,7 +122,7 @@ export async function create(body) {
 }
 
 // ---------- run
-const APPROVAL = 'waiting for your approval in VideoHub (custom command)';
+const APPROVAL = 'waiting for your approval in Edit Hub (custom command)';
 let pumping = false, waitTimer = null;   // one pending retry while a render elsewhere runs (not one more 5 s chain per call)
 // wait while a render started elsewhere is actually running; renders frozen for RAM only block
 // us while free RAM is short (otherwise a forgotten frozen render would block the queue forever)
@@ -225,7 +225,7 @@ async function runJob(job) {
   setPhase(job, 'prepare');
   const rc = await recipe(p);
   assertActive(job);
-  // VIDEOHUB_DIR: render scripts may load puppeteer-core from VideoHub's node_modules; VIDEOHUB_ENCODER: the encoder chosen in
+  // VIDEOHUB_DIR: render scripts may load puppeteer-core from Edit Hub's node_modules; VIDEOHUB_ENCODER: the encoder chosen in
   // setup/Settings (render.encoder) unless the job sets its own (scripts that do not read it are not affected)
   const browser = findBrowser().path;
   const env = { FFMPEG: TOOLS.ffmpeg, FFPROBE: TOOLS.ffprobe, VIDEOHUB_ENCODER_ORDER: PROBE_ORDER.join(','), ...process.env, ...(browser ? { VIDEOHUB_BROWSER: browser } : {}), ...(job.workers ? { WK: String(job.workers) } : {}), ...encoderEnv(job.env, config().render?.encoder), ...job.env, VIDEOHUB_JOB: job.id, VIDEOHUB_DIR: HUB_DIR };
@@ -343,7 +343,7 @@ async function withAudio(p, video, out, rc = {}, job) {
     const r = await spawnLogged(job, TOOLS.ffmpeg, args, { cwd: p.path }); assertActive(job); if (r.code !== 0) throw new Error('Adding the sound (render.mux recipe) failed: ' + r.stderr.slice(0, 300));
     return out;
   }
-  // VideoHub rebuilt the film's mix (sound levels / added clips from the timeline, server/sound.js): that mix is the
+  // Edit Hub rebuilt the film's mix (sound levels / added clips from the timeline, server/sound.js): that mix is the
   // film's sound now. Copying the last film's track (below) would silently drop those edits (a real bug: "Apply to film"
   // never reached a render without a mux recipe).
   const en = [job?.env?.FILMLANG, job?.env?.LANG].some(v => String(v || '').toLowerCase() === 'en');
@@ -379,7 +379,7 @@ async function withAudio(p, video, out, rc = {}, job) {
   return out;
 }
 
-// the film's mix when VideoHub built it with edits in it (sound.json written for this very file, with levels or clips)
+// the film's mix when Edit Hub built it with edits in it (sound.json written for this very file, with levels or clips)
 export function editedMix(p) {
   try {
     const rec = readJson(path.join(vhDir(p), 'sound.json'), null);

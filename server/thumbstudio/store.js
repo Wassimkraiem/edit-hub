@@ -451,7 +451,7 @@ export async function exportThumbnail(pid, tid, { layout, sketch, depth }) {
   await fsp.writeFile(path.join(dir, 'prompt.txt'), prompt, 'utf-8');
 
   // Write brief.md
-  const briefMd = `# VideoHub Thumbnail: ${brief.title || 'Untitled'} (${brief.format || '16:9'})
+  const briefMd = `# Edit Hub Thumbnail: ${brief.title || 'Untitled'} (${brief.format || '16:9'})
 ID: ${tid}
 Created: ${brief.created || ''}
 Last Export: ${new Date().toISOString()}
@@ -492,11 +492,11 @@ export function getClaudeMessage(pid, tid) {
   }
 
   const lines = [
-    `VideoHub Thumbnail: "${brief.title || 'Untitled'}" (${brief.format || '16:9'})`,
+    `Edit Hub Thumbnail: "${brief.title || 'Untitled'}" (${brief.format || '16:9'})`,
     `Folder: ${dir}`,
     `Get the brief with hub_thumb_brief({project:"${projArg}", id:"${tid}"});`,
     `look at sketch.png and layout.png, generate 2 variants with your image tool (layout.png is the first reference),`,
-    `save with hub_thumb_variant. Do not draw text in the image; I will overlay it in VideoHub.`
+    `save with hub_thumb_variant. Do not draw text in the image; I will overlay it in Edit Hub.`
   ];
 
   if (openNotesInfo.length > 0) {

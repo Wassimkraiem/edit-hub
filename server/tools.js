@@ -1,16 +1,17 @@
 // The tools agents use (through mcp.js, or `node server/cli.js <tool> '<json>'` without MCP).
-// They talk to the hub over http://127.0.0.1:7788 and start it when it is not running.
+// They talk to the hub over http://127.0.0.1:<port> and start it when it is not running.
 // Status inputs accept the English values and, as aliases, the Turkish words older versions used.
 import { z } from 'zod';
 import path from 'node:path';
 import fs from 'node:fs';
 import { spawn } from 'node:child_process';
 import { HUB_DIR, DATA_DIR, readJson } from './util.js';
+import { PORT as DEFAULT_PORT } from './identity.js';
 import { NOTE_STATUSES, NOTE_STATUS_ALIASES, PROJECT_STATUSES, PROJECT_STATUS_ALIASES, noteStatus, projectStatus, isOpenNote, normalizeNote } from '../ui/values.js';
 
 // renders and versions made through these tools are labelled "Claude"; the tools never look at which chat called them
 const BY_AGENT = { title: (readJson(path.join(DATA_DIR, 'config.json'), {}) || {}).agentName || 'Claude' };
-const PORT = +process.env.VIDEOHUB_PORT || (readJson(path.join(DATA_DIR, 'config.json'), {}) || {}).port || 7788;   // env: talk to a test hub
+const PORT = +process.env.VIDEOHUB_PORT || (readJson(path.join(DATA_DIR, 'config.json'), {}) || {}).port || DEFAULT_PORT;   // env: talk to a test hub
 const BASE = `http://127.0.0.1:${PORT}`;
 
 async function ping() { try { const r = await fetch(BASE + '/api/ping', { signal: AbortSignal.timeout(1500) }); return r.ok; } catch { return false; } }
@@ -19,7 +20,7 @@ async function ensureHub() {
   const child = spawn(process.execPath, [path.join(HUB_DIR, 'server', 'hub.js')], { cwd: HUB_DIR, detached: true, stdio: 'ignore', windowsHide: true });
   child.unref();
   for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 500)); if (await ping()) return; }
-  throw new Error('Could not start the VideoHub server (' + BASE + ').');
+  throw new Error('Could not start the Edit Hub server (' + BASE + ').');
 }
 async function call(method, p, body, timeoutMs = 120e3) {
   await ensureHub();
@@ -27,6 +28,12 @@ async function call(method, p, body, timeoutMs = 120e3) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || r.statusText);
   return j;
+}
+
+// Edit Hub has no window of its own: an open page jumps to the hash, otherwise the agent opens the address
+async function show(hash) {
+  const { how } = await call('POST', '/api/show', { hash }), url = `${BASE}/${hash}`;
+  return how === 'window' ? `The open Edit Hub page switched to ${url}` : `Open this page for the user now, in your browser pane (no browser tool: give them the link): ${url}`;
 }
 
 const TC = s => { const m = Math.floor(s / 60), r = s - m * 60; return `${m}:${r.toFixed(2).padStart(5, '0')}`; };
@@ -73,21 +80,20 @@ async function targetOf(a) {
 
 export const TOOLS = {
   hub_live: {
-    description: 'Open the film in VideoHub\'s live preview WITHOUT RENDERING: it plays straight from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. Call this as soon as a new film (or a big change) plays, BEFORE any render; then stop and wait for the user\'s notes. Render only when the user asks. If the page lacks window.renderOut(t) + window.READY, it says why.',
+    description: 'Open the film in Edit Hub\'s live preview WITHOUT RENDERING: it plays straight from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. Call this as soon as a new film (or a big change) plays, BEFORE any render; then stop and wait for the user\'s notes. Render only when the user asks. If the page lacks window.renderOut(t) + window.READY, it says why.',
     schema: {
       project: z.string().optional().describe('Project folder, name or id. Default: the working folder.'),
-      open: z.boolean().optional().describe('false = only check, do not open a window'),
+      open: z.boolean().optional().describe('false = only check, do not show the page'),
     },
     run: async a => {
       const p = await resolve(a.project);
       const li = await call('GET', `/api/project/${p.id}/live`);   // also starts watching the code for changes
       if (!li.ok) return `The live preview could not open: ${li.reason}\nWhat it needs (docs/PROJECT-CONTRACT.md): the page defines window.renderOut(t), which draws second t synchronously on fixed-size canvases, and sets window.READY = true when ready; the sound in audio/mix.wav. Anything different goes in .videohub/project.json → live: {page, audio, dur, fps}.`;
-      let how = 'none';
-      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}` })).how;
+      const shown = a.open !== false ? await show(`#/editor/${p.id}`) : '';
       return [
         `Live preview ready: "${p.title}" · ${li.page} · ${li.fps} fps · ${TC(li.dur)} (length from: ${li.durFrom}) · sound: ${li.audioName || 'none'}`,
-        how === 'window' ? 'The open VideoHub window switched to this film.' : how === 'opened' ? 'A VideoHub window opened.' : '',
-        'Now STOP, do not render. Tell the user (in their language): watch it in VideoHub, leave notes on the frames, then press "Send to agent" and paste the message here. Get the notes with hub_notes, fix the code (the preview reloads itself), mark each with hub_note_update. Render with hub_render only when the user asks for a render.',
+        shown,
+        'Now STOP, do not render. Tell the user (in their language): watch it in Edit Hub, leave notes on the frames, then press "Send to agent" and paste the message here. Get the notes with hub_notes, fix the code (the preview reloads itself), mark each with hub_note_update. Render with hub_render only when the user asks for a render.',
         li.durFrom === 'default' ? 'The film length is unknown (60 s assumed): save it with hub_project({set:{render:{env:{DUR:"…"}}}}).' : '',
       ].filter(Boolean).join('\n');
     },
@@ -106,11 +112,10 @@ export const TOOLS = {
       if (tl.none) return `"${p.title}" is not on a timeline yet (no timeline.json). Write one first (docs/PROJECT-CONTRACT.md §5.5).`;
       let saved = '';
       if (a.set) { const r = await call('POST', `/api/project/${p.id}/timeline`, { timeline: a.set, rev: a.rev }); if (r.stale) return 'NOT saved: the user changed the timeline after you read it. Read it again with hub_timeline and make your change on that one.'; saved = `Saved.${r.build ? ' The sound build is running.' : ''}`; tl = await call('GET', `/api/project/${p.id}/timeline`); }
-      let how = 'none';
-      if (a.open) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}` })).how;
+      const shown = a.open ? await show(`#/editor/${p.id}`) : '';
       const missing = Object.entries(tl.sources).filter(([, s]) => !s.exists).map(([k, s]) => `${k} (${s.path})`);
       return [saved, missing.length ? `Missing source files: ${missing.join(', ')}` : '',
-        how === 'window' ? 'The open Edit Hub window switched to the Edit page.' : how === 'opened' ? 'An Edit Hub window opened on the Edit page.' : '',
+        shown,
         tl.build ? `Last sound build: ${tl.build.state}${tl.build.error ? ' — ' + tl.build.error : ''}` : '',
         `Timeline of "${p.title}" · rev ${tl.rev} (give it back with set) (times in seconds; "at" = where a clip starts in the film):`, JSON.stringify(tl.timeline)].filter(Boolean).join('\n');
     },
@@ -125,8 +130,7 @@ export const TOOLS = {
       const p = await resolve(a.project);
       const rc = await call('GET', `/api/project/${p.id}/roughcut`);
       if (rc.none) return `"${p.title}" has no roughcut.json yet. Write it first (format: docs/ROUGHCUT.md in the Edit Hub folder), then call hub_roughcut again.`;
-      let how = 'none';
-      if (a.open !== false) how = (await call('POST', '/api/show', { hash: `#/editor/${p.id}/~cut` })).how;
+      const shown = a.open !== false ? await show(`#/editor/${p.id}/~cut`) : '';
       const v1 = rc.v1 || [], v2 = rc.v2 || [];
       const len = v1.reduce((t, c) => t + c.out - c.in, 0);
       const missing = Object.entries(rc.sources).filter(([, s]) => !s.exists).map(([k, s]) => `${k} (${s.file})`);
@@ -134,7 +138,7 @@ export const TOOLS = {
       return [
         `Rough cut of "${p.title}": ${approved ? `APPROVED ${rc.approvedAt || ''}` : 'in review, not approved yet'} · V1 ${v1.length} pieces, ${TC(len)} · V2 ${v2.length} clips`,
         missing.length ? `Missing source files: ${missing.join(', ')}` : '',
-        how === 'window' ? 'The open Edit Hub window switched to the rough cut.' : how === 'opened' ? 'An Edit Hub window opened on the rough cut.' : '',
+        shown,
         approved
           ? `Approved edit list (in/out = seconds in each source; V2 "at" = seconds in the cut):\n${JSON.stringify({ v1, v2 })}\nBuild from this list only, never from your first cut.`
           : a.open !== false ? 'Now run hub_wait in the background and STOP. Tell the user (in their language): fix the cut in Edit Hub (C at the mouse cuts, Delete removes, drag an edge to get back what was cut), then press "Cut is good → edit it": it comes back to this conversation by itself.' : 'Not approved yet: wait for the user.',
@@ -192,7 +196,7 @@ export const TOOLS = {
     },
   },
   hub_workspace: {
-    description: 'Where this PC keeps its video work: the workspace folder and, inside it, the films folder (make every new film there, one folder per film), the outputs folder (finished renders are collected there by VideoHub; never write there yourself) and the other watched folders. Call it before creating a new film.',
+    description: 'Where this PC keeps its video work: the workspace folder and, inside it, the films folder (make every new film there, one folder per film), the outputs folder (finished renders are collected there by Edit Hub; never write there yourself) and the other watched folders. Call it before creating a new film.',
     schema: {},
     run: async () => {
       const c = await call('GET', '/api/config');
@@ -200,8 +204,9 @@ export const TOOLS = {
       const films = (roots.find(r => r.type === 'container') || {}).path;
       return [
         `Workspace: ${c.workspace}`,
-        films ? `New films go in: ${films}\\<film-name>  (one folder per film; copy templates\\new-film from the VideoHub folder)` : 'No films folder is set: ask the user to add one in VideoHub > Settings > Folders.',
-        `Finished renders are collected in: ${c.outputsDir}  (VideoHub links every render there by day; do not write there)`,
+        films ? `New films go in: ${films}\\<film-name>  (one folder per film; copy templates\\new-film from the Edit Hub folder)` : 'No films folder is set: ask the user to add one in Edit Hub > Settings > Folders.',
+        `Edit Hub's address: ${BASE}  (to show it, open it in your browser pane; no browser tool: give the user the link)`,
+        `Finished renders are collected in: ${c.outputsDir}  (Edit Hub links every render there by day; do not write there)`,
         `Sounds: ${c.soundLibDir}  ·  Thumbnails: ${c.thumbstudio?.globalDir}  ·  Archive: ${c.archiveDir}`,
         roots.length > 1 ? 'Other watched folders: ' + roots.filter(r => r.path !== films).map(r => `${r.path} (${r.type})`).join(', ') : '',
         'Keep each film self-contained in its own folder (code, audio, render/); never put one film\'s files into another film\'s folder.',
@@ -209,7 +214,7 @@ export const TOOLS = {
     },
   },
   hub_project: {
-    description: 'Find this project in VideoHub (project folder, name or id). Gives its status, versions, open notes and render recipe (DUR, chunk length). `set` saves title / status / render recipe; render.mux is an ffmpeg argument array with {video} and {out} placeholders.',
+    description: 'Find this project in Edit Hub (project folder, name or id). Gives its status, versions, open notes and render recipe (DUR, chunk length). `set` saves title / status / render recipe; render.mux is an ffmpeg argument array with {video} and {out} placeholders.',
     schema: {
       project: z.string().optional().describe('Project folder, name or id. Default: the working folder.'),
       set: z.object({ title: z.string().optional(), status: z.enum([...PROJECT_STATUSES, ...PROJECT_STATUS_ALIASES]).optional().describe('in-progress | review | revision | approved | published | archived | done'), render: z.object({ script: z.string().optional(), workers: z.number().optional(), env: z.record(z.string(), z.string()).optional(), mux: z.array(z.string()).optional() }).optional() }).optional(),
@@ -232,7 +237,7 @@ export const TOOLS = {
   },
 
   hub_notes: {
-    description: 'The notes the user left on frames in VideoHub\'s review: time, frame, the render chunks it touches, text, and the paths of the annotated pictures. Open the pictures with Read (the crop first, the annotated frame if needed). Default: open + reopened notes; they are marked "claude" (taken).',
+    description: 'The notes the user left on frames in Edit Hub\'s review: time, frame, the render chunks it touches, text, and the paths of the annotated pictures. Open the pictures with Read (the crop first, the annotated frame if needed). Default: open + reopened notes; they are marked "claude" (taken).',
     schema: {
       project: z.string().optional(),
       status: z.enum(['all', ...NOTE_STATUSES, ...NOTE_STATUS_ALIASES]).optional().describe('open = open + reopened (default)'),
@@ -258,19 +263,19 @@ export const TOOLS = {
       }
       const liveN = notes.filter(n => n.file === '~live').length;
       if (liveN) lines.push('', `LIVE PREVIEW notes (${liveN}): fix the code, do NOT render — the user's open preview reloads itself when the code changes and shows the fix at once. Then for each note hub_note_update(status:"fixed", reply:"what you did, 1 sentence"). The user asks for the render at the end.`);
-      if (liveN < notes.length) lines.push('', 'Notes on a rendered video: after fixing, mark each with hub_note_update(status:"fixed", reply:"what you did, 1 sentence"). Render only when the user asks; then hub_render({mode:"partial", notes:[...]}) re-renders just those chunks. Do not re-review the whole film yourself — the user checks the changed ranges in VideoHub.');
+      if (liveN < notes.length) lines.push('', 'Notes on a rendered video: after fixing, mark each with hub_note_update(status:"fixed", reply:"what you did, 1 sentence"). Render only when the user asks; then hub_render({mode:"partial", notes:[...]}) re-renders just those chunks. Do not re-review the whole film yourself — the user checks the changed ranges in Edit Hub.');
       return lines.join('\n');
     },
   },
 
   hub_note_update: {
-    description: 'Save a note\'s status and a short reply (the user sees it in VideoHub). After fixing: status "fixed" + reply.',
+    description: 'Save a note\'s status and a short reply (the user sees it in Edit Hub). After fixing: status "fixed" + reply.',
     schema: { project: z.string().optional(), id: z.number(), status: z.enum(['claude', 'fixed', 'open', ...NOTE_STATUS_ALIASES]).optional(), reply: z.string().optional() },
     run: async a => { const p = await resolve(a.project); const n = await call('POST', `/api/project/${p.id}/note/${a.id}`, { status: a.status ? noteStatus(a.status) : undefined, reply: a.reply, by: 'claude' }); return `#${n.id} → ${n.status}${n.reply ? ' · ' + n.reply : ''}`; },
   },
 
   hub_render: {
-    description: 'Put a render in VideoHub\'s queue (one render at a time on this computer; CPU/RAM protection on when the agent is installed). Only when the user asked for a render. mode "partial": only the chunks the notes/seconds/chunks touch are rendered again, the film is joined, the previous final\'s sound is put back, and a new version (…_vN.mp4) is saved with the changed ranges. "full": the whole film. "preview": PREVIEW=1 (projects that support it). "command": your own command (cmd) + output file; the user has to approve it in VideoHub before it runs. wait=true waits until it ends (at most ~9 min). Options: workers (parallel workers / Chrome copies for 3D), env.FPS (if the script reads FPS, full only), env.CODEC (3D: x264|nvenc|amf); what a project supports: GET /api/project/<id>/render-options.',
+    description: 'Put a render in Edit Hub\'s queue (one render at a time on this computer; CPU/RAM protection on when the agent is installed). Only when the user asked for a render. mode "partial": only the chunks the notes/seconds/chunks touch are rendered again, the film is joined, the previous final\'s sound is put back, and a new version (…_vN.mp4) is saved with the changed ranges. "full": the whole film. "preview": PREVIEW=1 (projects that support it). "command": your own command (cmd) + output file; the user has to approve it in Edit Hub before it runs. wait=true waits until it ends (at most ~9 min). Options: workers (parallel workers / Chrome copies for 3D), env.FPS (if the script reads FPS, full only), env.CODEC (3D: x264|nvenc|amf); what a project supports: GET /api/project/<id>/render-options.',
     schema: {
       project: z.string().optional(),
       mode: z.enum(['partial', 'full', 'preview', 'command']).optional(),
@@ -290,7 +295,7 @@ export const TOOLS = {
       const j = await call('POST', '/api/jobs', { project: p.id, mode: a.mode || 'partial', notes: a.notes, seconds: a.seconds, chunks: a.chunks, env: a.env, workers: a.workers, cmd: a.cmd, output: a.output, note: a.note, copyTo: a.copyTo, session: BY_AGENT });
       const head = `Job ${j.id} queued (position ${j.position}) · ${j.mode}${j.chunks ? ` · ${j.chunks.length} chunk${j.chunks.length === 1 ? '' : 's'} (${j.chunks.join(',')}) = ${j.changedRanges.map(([x, y]) => TC(x) + '–' + TC(y)).join(', ')}` : ''}` +
         (j.ramNote ? `\n${j.ramNote} → Tell the user this in one sentence; never close the program yourself.` : '');
-      if (j.needsApproval) return head + '\nThis is a custom command, so it does NOT run until the user approves it in VideoHub (Renders page: it shows the command with Approve / Cancel). Tell the user that now, in one sentence, then check with hub_job({id:"' + j.id + '", wait:true}).';
+      if (j.needsApproval) return head + '\nThis is a custom command, so it does NOT run until the user approves it in Edit Hub (Renders page: it shows the command with Approve / Cancel). Tell the user that now, in one sentence, then check with hub_job({id:"' + j.id + '", wait:true}).';
       if (!a.wait) return head + '\nWait with hub_job({id:"' + j.id + '", wait:true}).';
       return head + '\n' + await TOOLS.hub_job.run({ id: j.id, wait: true });
     },
@@ -306,25 +311,25 @@ export const TOOLS = {
       if (j.ramNote && j.state !== 'done') parts.push(j.ramNote);
       if (j.error) parts.push('Error: ' + j.error);
       if (j.log) parts.push('Log: ' + j.log);
-      if (j.state === 'done') parts.push('The user checks the new version in VideoHub with "Watch only the changes"; do not re-review the whole film.');
-      if (j.state === 'done' && j.outputPath) parts.push(`Full path: ${j.outputPath}${j.copiedTo ? ` (copy: ${j.copiedTo})` : ''}${j.linkedTo ? `\nIn the outputs folder: ${j.linkedTo}` : ''}\nIt is listed in VideoHub > Renders > "Recent renders" (▶ Watch / 📂 Show in folder); no need to show the video in the chat, the path is enough.`);
+      if (j.state === 'done') parts.push('The user checks the new version in Edit Hub with "Watch only the changes"; do not re-review the whole film.');
+      if (j.state === 'done' && j.outputPath) parts.push(`Full path: ${j.outputPath}${j.copiedTo ? ` (copy: ${j.copiedTo})` : ''}${j.linkedTo ? `\nIn the outputs folder: ${j.linkedTo}` : ''}\nIt is listed in Edit Hub > Renders > "Recent renders" (▶ Watch / 📂 Show in folder); no need to show the video in the chat, the path is enough.`);
       return parts.join('\n');
     },
   },
 
   hub_register_version: {
-    description: 'Register a video made outside VideoHub\'s queue as this project\'s new version (with the seconds that changed).',
+    description: 'Register a video made outside Edit Hub\'s queue as this project\'s new version (with the seconds that changed).',
     schema: { project: z.string().optional(), file: z.string(), note: z.string().optional(), changedRanges: z.array(z.tuple([z.number(), z.number()])).optional(), notes: z.array(z.number()).optional(), kind: z.enum(['final', 'preview']).optional() },
     run: async a => { const p = await resolve(a.project); const r = await call('POST', `/api/project/${p.id}/version`, { ...a, session: BY_AGENT }); return `Registered: v${r.v} ${r.file}`; },
   },
 
   hub_cleanup: {
-    description: 'List the files of this project that can safely be removed (a list only; the user decides on VideoHub\'s Disk page).',
+    description: 'List the files of this project that can safely be removed (a list only; the user decides on Edit Hub\'s Disk page).',
     schema: { project: z.string().optional() },
     run: async a => {
       const p = await resolve(a.project); const d = await call('GET', `/api/project/${p.id}`);
       if (!d.cleanup.length) return 'Nothing to clean up.';
-      return [`"${p.title}" — ${GB(d.cleanup.reduce((s, c) => s + c.size, 0))} can be cleaned up:`, ...d.cleanup.map(c => `- ${GB(c.size)} ${c.path} — ${c.reason}`), 'Tell the user to approve it on VideoHub\'s Disk page (Recycle Bin / archive). Never delete these yourself.'].join('\n');
+      return [`"${p.title}" — ${GB(d.cleanup.reduce((s, c) => s + c.size, 0))} can be cleaned up:`, ...d.cleanup.map(c => `- ${GB(c.size)} ${c.path} — ${c.reason}`), 'Tell the user to approve it on Edit Hub\'s Disk page (Recycle Bin / archive). Never delete these yourself.'].join('\n');
     },
   },
 
@@ -415,7 +420,7 @@ export const TOOLS = {
 
       parts.push('\n--- What to do ---');
       if (!hasLayout) {
-        parts.push('NOTE: layout.png has not been exported yet. Ask the user to press "💬 Send to agent" (or Ctrl+S) in VideoHub\'s editor; do not generate anything until then.');
+        parts.push('NOTE: layout.png has not been exported yet. Ask the user to press "💬 Send to agent" (or Ctrl+S) in Edit Hub\'s editor; do not generate anything until then.');
       } else {
         parts.push('1. Open `sketch.png` and `layout.png` with Read and study the composition.' + (hasSketch ? '' : ' (sketch.png is missing: use layout.png.)'));
         if (openNotes.length > 0) {
@@ -424,7 +429,7 @@ export const TOOLS = {
           parts.push('2. Generate the image with whatever image tool you have; the first reference image must be ' + layoutPath + '.');
         }
         parts.push('3. Register the result with `hub_thumb_variant({id:"' + a.id + '", file:"<path of the generated file>"' + (openNotes.length ? ', parent:"' + openNotes[0].vid + '", fixes:[' + openNotes.filter(n => n.vid === openNotes[0].vid).map(n => n.id).join(',') + ']' : '') + '})`.');
-        parts.push('4. Do NOT draw the title text into the image (text policy: overlay; the user adds the text in VideoHub).');
+        parts.push('4. Do NOT draw the title text into the image (text policy: overlay; the user adds the text in Edit Hub).');
       }
 
       return parts.join('\n');
@@ -432,7 +437,7 @@ export const TOOLS = {
   },
 
   hub_thumb_variant: {
-    description: 'Register an image made by the agent or another tool as a VideoHub thumbnail variant. The file is copied into variants/ and shows up in the open editor at once.',
+    description: 'Register an image made by the agent or another tool as an Edit Hub thumbnail variant. The file is copied into variants/ and shows up in the open editor at once.',
     schema: {
       project: z.string().optional().describe('Project folder or id. Shared: "_" or leave empty.'),
       id: z.string().describe('Thumbnail id'),
@@ -450,7 +455,7 @@ export const TOOLS = {
         fixes: a.fixes,
         by: 'claude',
       });
-      return `Variant saved: ${res.variant.id} (${res.variant.file})\nIf the editor is open it shows up at once. Tell the user to look at it in VideoHub → Thumbnail.`;
+      return `Variant saved: ${res.variant.id} (${res.variant.file})\nIf the editor is open it shows up at once. Tell the user to look at it in Edit Hub → Thumbnail.`;
     },
   },
 
@@ -470,8 +475,8 @@ export const TOOLS = {
     run: async a => {
       const c = await crewOf(a.crew), q = new URLSearchParams();
       for (const k of ['post', 'format', 'page']) if (a[k]) q.set(k, a[k]);
-      const how = (await call('POST', '/api/show', { hash: `#/posts/${encodeURIComponent(c.id)}/${encodeURIComponent(a.style)}${q.size ? '?' + q : ''}` })).how;
-      return [`Post preview opened: crew "${c.id}" · style "${a.style}"${a.post ? ' · ' + a.post : ''}`, how === 'window' ? 'The open Edit Hub window switched to it.' : how === 'opened' ? 'An Edit Hub window opened.' : '', POST_RULE].filter(Boolean).join('\n');
+      const shown = await show(`#/posts/${encodeURIComponent(c.id)}/${encodeURIComponent(a.style)}${q.size ? '?' + q : ''}`);
+      return [`Post preview ready: crew "${c.id}" · style "${a.style}"${a.post ? ' · ' + a.post : ''}`, shown, POST_RULE].join('\n');
     },
   },
   hub_post_notes: {

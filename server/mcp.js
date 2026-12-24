@@ -1,4 +1,4 @@
-// VideoHub MCP server (stdio). stdout belongs to the MCP protocol: log only to stderr.
+// Edit Hub MCP server (stdio). stdout belongs to the MCP protocol: log only to stderr.
 import { ID } from './identity.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';

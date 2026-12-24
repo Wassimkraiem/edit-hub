@@ -1,8 +1,8 @@
 {
-  "name": "videohub",
+  "name": "edithub",
   "version": "0.1.0",
   "private": true,
-  "description": "Local cross-platform review studio and protected render queue for videos written as code by Claude Code or OpenCode.",
+  "description": "Local web page, opened by Claude Code, for editing and reviewing videos, with a protected render queue.",
   "license": "MIT",
   "keywords": [
     "claude",

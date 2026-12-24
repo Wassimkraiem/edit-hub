@@ -1,12 +1,12 @@
 import { ID, PORT } from './identity.js';
 import { norm } from './util.js';
-// VideoHub server: http://127.0.0.1:7788  (UI + JSON API + server-sent events). Local only.
+// Edit Hub server: http://127.0.0.1:7790  (UI + JSON API + server-sent events). Local only.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
-import { reveal, openUrlWindow, capabilities, findBrowser } from './platform.js';
+import { reveal, capabilities, findBrowser } from './platform.js';
 import { config, saveConfig, discoverRoots, baseDir } from './config.js';
 import { detectEncoders, LABELS as ENC_LABELS } from './encoders.js';
 import { scan, index, project, rescanProject, thumbnail, onScan, dropProject, hideKey } from './scan.js';
@@ -72,9 +72,9 @@ onScan(ev => { if (ev.phase === 'done' || ev.type === 'project') invalidate(); b
 onScan(ev => { if (ev.phase === 'done') setTimeout(() => { findCandidates().catch(() => { }); }, 200); });
 // a finished full scan re-walks every project's code in the background (cards' live revision / thumbVersion)
 onScan(ev => { if (ev.phase === 'done' && ev.full) refreshSources(index().projects); });
-// a render ended: a Windows notification too (the open VideoHub window shows its own notice)
+// a render ended: a Windows notification too (the open Edit Hub page shows its own notice)
 jobs.onJob(ev => { if (ev.type === 'done') outputsApi.notifyWindows(`Render finished: ${ev.job.projectName}${ev.job.version ? ' v' + ev.job.version : ''}`, ev.job.outputPath || ev.job.output || ''); else if (ev.type === 'failed') outputsApi.notifyWindows(`Render failed: ${ev.job.projectName}`, ev.job.error || ''); });
-// a custom command waits for a yes: a Windows notification, and an open VideoHub window jumps to the Renders page
+// a custom command waits for a yes: a Windows notification, and an open Edit Hub page jumps to the Renders page
 jobs.onJob(ev => { if (ev.type === 'approval') { outputsApi.notifyWindows('A render command needs your approval', `${ev.job.projectName}: ${ev.job.cmd || ''}`); broadcast('navigate', { hash: '#/renders' }); } });
 jobs.onJob(ev => { broadcast('job', ev); if (ev.type === 'running' && !GUARD_OFF) ensureGuard().catch(() => { }); });   // a render always runs protected
 setInterval(() => { if (clients.size) broadcast('renders', rendersPayload(false)); }, 2000);
@@ -160,7 +160,7 @@ route('GET', '/api/find', async (req, url) => {
   };
   let p = pick();
   if (!p && q && fs.existsSync(q)) { await scan({ soft: true }); p = pick(); }   // new folders are found by soft scans too
-  if (!p) throw Object.assign(new Error('This folder is not a project VideoHub knows: ' + q + '. Put it inside one of VideoHub\'s folders, or add its parent folder in Settings → Folders.'), { code: 404 });
+  if (!p) throw Object.assign(new Error('This folder is not a project Edit Hub knows: ' + q + '. Put it inside one of Edit Hub\'s folders, or add its parent folder in Settings → Folders.'), { code: 404 });
   return { ...lite(p), outputs: p.outputs, notes: notesApi.list(p), versionsLog: notesApi.versions(p) };
 });
 route('GET', '/api/project/:id', async (req, url, { id }) => {
@@ -277,7 +277,7 @@ route('POST', '/api/project/:id/open-folder', async (req, url, { id }) => {
   const o = b.file ? p.outputs.find(x => x.rel === b.file || x.path === b.file) : null;
   if (b.file && !o) throw Object.assign(new Error('This project has no such video'), { code: 404 });
   const target = o ? o.path : (p.groupFiles ? path.dirname(p.outputs[0]?.path || p.path) : p.path);
-  if (!allowedFile(target) || !fs.existsSync(target)) throw Object.assign(new Error('This folder cannot be opened (outside VideoHub\'s folders, or missing)'), { code: 403 });
+  if (!allowedFile(target) || !fs.existsSync(target)) throw Object.assign(new Error('This folder cannot be opened (outside Edit Hub\'s folders, or missing)'), { code: 403 });
   if (!process.env.VIDEOHUB_NO_WINDOW) await reveal(target, { select: !!o });
   return { ok: true, path: target, select: !!o };
 });
@@ -303,7 +303,7 @@ route('POST', '/api/project/:id/delete-folder', async (req, url, { id }) => {
   const roots = config().roots.map(r => r.path);
   const targets = p.group ? p.groupFiles.map(f => path.join(p.path, f)) : [p.path, ...(p.studio && p.outDir && fs.existsSync(p.outDir) ? [p.outDir] : [])];
   for (const t of targets) {
-    if (!roots.some(r => isInside(t, r)) || roots.some(r => norm(r) === norm(t))) throw Object.assign(new Error('This folder cannot be deleted: it is one of VideoHub\'s folders itself, or outside them.'), { code: 403 });
+    if (!roots.some(r => isInside(t, r)) || roots.some(r => norm(r) === norm(t))) throw Object.assign(new Error('This folder cannot be deleted: it is one of Edit Hub\'s folders itself, or outside them.'), { code: 403 });
   }
   if (jobs.list().some(j => j.project === id && ['queued', 'running'].includes(j.state))) throw Object.assign(new Error('This project is rendering or queued; try again when it is done.'), { code: 409 });
   const why = busyWhy(p); if (why) throw Object.assign(new Error('Cannot delete right now: ' + why + '.'), { code: 409 });
@@ -392,15 +392,13 @@ route('GET', '/api/project/:id/transcript', (req, url, { id }) => {
   return transcript(p);
 });
 
-// show a page to the user (Claude's hub_live): an open VideoHub window jumps there, otherwise a window opens
+// show a page to the user (Claude's hub_live): an open Edit Hub page jumps there; otherwise Claude opens the address
 route('POST', '/api/show', async (req) => {
   const { hash } = await readBody(req);
   if (!isShowHash(hash)) throw Object.assign(new Error('invalid page'), { code: 400 });
   if (process.env.VIDEOHUB_GUARD !== 'off') ensureGuard().catch(() => { });
   if (clients.size) { broadcast('navigate', { hash }); return { ok: true, how: 'window' }; }
-  if (process.env.VIDEOHUB_NO_WINDOW) return { ok: true, how: 'none' };
-  await openUrlWindow(`http://127.0.0.1:${port}/${hash}`);
-  return { ok: true, how: 'opened' };
+  return { ok: true, how: 'none' };
 });
 
 // live preview (no render): what to play for a project; open players hear about code changes
@@ -416,7 +414,7 @@ route('GET', '/api/events', (req, url, _, res) => {
   if (req.person && !req.person.owner) res.only = new Set(['version', 'scan', 'job', 'note', 'proxy', 'live-changed']);
   res.write(`event: hello\ndata: ${JSON.stringify({ v: uiVersion })}\n\n`); clients.add(res);
   req.on('close', () => { clients.delete(res); lastUse = Date.now(); });   // the 2 min count from the window closing
-  softScan(30e3);   // a VideoHub window opened: pick up projects other chats made meanwhile
+  softScan(30e3);   // an Edit Hub page opened: pick up projects other chats made meanwhile
   if (!GUARD_OFF) ensureGuard().catch(() => { });
 });
 
@@ -434,7 +432,7 @@ const TEMP_FILE = path.join(DATA_DIR, 'guard-temp.json');
 async function checkGuardTemp(force = false) {
   const t = readJson(TEMP_FILE);
   if (!t?.until || (!force && Date.now() < Date.parse(t.until))) return false;
-  try { await saveGuardSettings(t.restore || {}); fs.unlinkSync(TEMP_FILE); console.log('VideoHub: the temporary render setting ended, the previous settings are back.'); return true; } catch { return false; }
+  try { await saveGuardSettings(t.restore || {}); fs.unlinkSync(TEMP_FILE); console.log('Edit Hub: the temporary render setting ended, the previous settings are back.'); return true; } catch { return false; }
 }
 // POST {hours}: full power until then (keeps the settings from before the first override); {cancel:true}: restore now
 route('POST', '/api/guard/temp', async (req) => {
@@ -450,26 +448,19 @@ route('POST', '/api/guard/temp', async (req) => {
 });
 checkGuardTemp(); setInterval(checkGuardTemp, 60e3).unref();
 
-// ---------- run only while used: no VideoHub window, no render, no queued work for 2 min → RenderGuard and the hub close.
+// ---------- run only while used: no Edit Hub page, no render, no queued work for 2 min → RenderGuard and the hub close.
 // Claude's hub_* tools start the hub again when needed; a render job starts RenderGuard again.
-// "Start with Windows" on = the user wants them always running, so nothing closes.
 const IDLE_MS = (+process.env.VIDEOHUB_IDLE_SEC || 120) * 1000;
 const GUARD_OFF = process.env.VIDEOHUB_GUARD === 'off';   // test instances: never start or stop the real RenderGuard
-let lastUse = Date.now(), startupCache = { at: 0, on: false };
-async function alwaysOn() {
-  if (Date.now() - startupCache.at > 60e3) { try { startupCache = { at: Date.now(), on: !!(await guardSettings()).Startup }; } catch { } }
-  return startupCache.on;
-}
+let lastUse = Date.now();
 setInterval(async () => {
   const g = guardState();
   if (clients.size || jobs.busy() || term.busy() || director.busy() || cleanStatus()?.state === 'running' || notesApi.busyPictures() || media.makingCopies() || index().scanning || (!GUARD_OFF && g.running && (g.renders || []).length)) { lastUse = Date.now(); return; }
-  if (Date.now() - lastUse < IDLE_MS || await alwaysOn()) return;
-  console.log('VideoHub: not in use, closing together with the render protection.');
+  if (Date.now() - lastUse < IDLE_MS) return;
+  console.log('Edit Hub: not in use, closing together with the render protection.');
   if (!GUARD_OFF) await quitGuard().catch(() => { });
   process.exit(0);
 }, 20e3).unref();
-// "Start with Windows" (node scripts/install.mjs open --server at log-in): the hub stays on, so the render protection runs from the start
-if (!GUARD_OFF) alwaysOn().then(on => { if (on) ensureGuard().catch(() => { }); }).catch(() => { });
 
 // only this PC's own pages and tools: a page on another website (or a DNS name pointed at 127.0.0.1) must not drive
 // the hub — its job queue can run commands. Claude's MCP tools, RenderGuard and scripts send no Origin/Sec-Fetch-Site.
@@ -499,7 +490,7 @@ function narrow(req, pathname, out) {
 // one handler for both doors: this computer (127.0.0.1) and, when phone access is on, the Tailscale address
 async function handle(req, res, remoteIp) {
   const why = remoteIp ? remote.foreignRemote(req, remoteIp) : foreign(req);
-  if (why) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('VideoHub: only VideoHub windows and tools on this computer may use this server (' + why + ')'); }
+  if (why) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Edit Hub: only Edit Hub pages and tools on this computer may use this server (' + why + ')'); }
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname !== '/api/ping') lastUse = Date.now();   // RenderGuard's keep-alive ping is not a use
   try {
@@ -539,9 +530,9 @@ async function handle(req, res, remoteIp) {
 const server = http.createServer((req, res) => handle(req, res, null));
 
 const port = +(process.env.VIDEOHUB_PORT || config().port || PORT);
-server.on('error', e => { if (e.code === 'EADDRINUSE') { console.error(`VideoHub is already running (port ${port}).`); process.exit(0); } throw e; });
+server.on('error', e => { if (e.code === 'EADDRINUSE') { console.error(`Edit Hub is already running (port ${port}).`); process.exit(0); } throw e; });
 server.listen(port, '127.0.0.1', () => {
-  console.log(`VideoHub: http://127.0.0.1:${port}`);
+  console.log(`Edit Hub: http://127.0.0.1:${port}`);
   if (!index().at || index().projects.length === 0) scan().catch(e => console.error('scan:', e.message)); else scan().catch(() => { });
   if (process.env.VIDEOHUB_JOBS !== 'off') jobs.resume();   // test instances never pick up the real render queue
   syncRemote(); setInterval(syncRemote, 60e3).unref();   // Tailscale may sign in (or change address) after Edit Hub starts

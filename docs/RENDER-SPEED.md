@@ -31,10 +31,10 @@ render fast without losing quality, how to pick the encoder, how to check qualit
    used before, so old and new chunks of a film match) and the file is tagged so.
 4. **Watchdog:** a chunk that takes longer than 60 s + 2 s per frame is killed and rendered again in a fresh browser,
    up to 3 times.
-5. **Parallel browser copies** (`node render.js <workers>`, VideoHub's "Parallel" setting): 2 is the sweet spot
+5. **Parallel browser copies** (`node render.js <workers>`, Edit Hub's "Parallel" setting): 2 is the sweet spot
    (measured below; 3 was not faster). Parallel copies need frames that depend only on `t` (docs/PROJECT-CONTRACT.md §2).
 
-Everything VideoHub reads from the script is unchanged: `FPS`, `CH`, `VW`, `VH`, `PAGE`, chunks in `render/chunks`,
+Everything Edit Hub reads from the script is unchanged: `FPS`, `CH`, `VW`, `VH`, `PAGE`, chunks in `render/chunks`,
 `ONLY`, `PREVIEW`, `DUR`, `WK`, the progress lines, `.tmp.mp4` then rename, resume, `snap`. At the end it prints
 `rendered N frames in S s (F fps, encoder E)`.
 
@@ -42,7 +42,7 @@ Everything VideoHub reads from the script is unchanged: `FPS`, `CH`, `VW`, `VH`,
 `VIDEOHUB_ENCODER` = `auto` | `nvenc` | `amf` | `qsv` | `x264` (default `auto`).
 - `auto` tries a tiny test encode with NVIDIA NVENC, then AMD AMF, then Intel Quick Sync, and uses the first that
   works; otherwise x264 on the processor. A named encoder that does not work on the PC falls back to x264 (and says so).
-- VideoHub passes the choice from setup / **Settings → Render speed** (`render.encoder` in `data\config.json`) to every
+- Edit Hub passes the choice from setup / **Settings → Render speed** (`render.encoder` in `data\config.json`) to every
   render job, unless the job sets its own (the render dialog's *Encoder*). Scripts that ignore the variable are not
   affected. `GET /api/encoders` (and `node scripts\init-config.mjs --detect`) shows what this PC can use; the result is
   cached in `data\encoders.json` (`?refresh=1` probes again, e.g. after a driver update).

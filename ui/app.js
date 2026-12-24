@@ -61,7 +61,7 @@ let rendersCache = null; const renderSubs = new Set();
 const es = new EventSource('/api/events');
 // Edit Hub closes itself when unused; if this window outlived it, say how to bring it back (EventSource keeps retrying)
 let downTimer = null;
-const downBar = h('div', { class: 'downbar', hidden: true }, 'The Edit Hub server is off (it shut down because it was idle). Click the Edit Hub shortcut on your desktop; this window will reconnect automatically.');
+const downBar = h('div', { class: 'downbar', hidden: true }, 'The Edit Hub server is off (it shut down because it was idle). Ask Claude to open Edit Hub; this page reconnects by itself.');
 document.body.append(downBar);
 es.addEventListener('error', () => { if (!downTimer) downTimer = setTimeout(() => { downBar.hidden = false; }, 4000); });
 es.addEventListener('open', () => { clearTimeout(downTimer); downTimer = null; if (!downBar.hidden) location.reload(); });
@@ -630,8 +630,7 @@ function guardPanel(gs, { full = false } = {}) {
   const more = h('div', {},
     slider('PauseMB', 'Slow down when free RAM reaches', 300, Math.max(4000, Math.round((gs.ramTotalMB || 16384) / 4 / 100) * 100), 100, v => `${(v / 1024).toFixed(1)} GB free`, 'the newest render slows down; the oldest continues'),
     ...(affinity ? [slider('SlowCapPct', 'Speed in slow mode', 1, 30, 1, v => `${v}% CPU`, 'rendering continues at a lower speed')] : []),
-    slider('CriticalMB', 'Critical RAM', 200, 2000, 100, v => `${(v / 1024).toFixed(1)} GB`, 'below this, the oldest render also slows down'),
-    toggle('Startup', 'Start Edit Hub at login and keep it running', 'opens no window and starts render protection immediately; when disabled, starts when you open Edit Hub and exits 2 min after closing the window if no renders are running'));
+    slider('CriticalMB', 'Critical RAM', 200, 2000, 100, v => `${(v / 1024).toFixed(1)} GB`, 'below this, the oldest render also slows down'));
   if (full) box.append(more);
   else { more.hidden = true; const link = h('button', { class: 'ghost', onclick: () => { more.hidden = !more.hidden; link.textContent = more.hidden ? 'RAM and other settings ▾' : 'Show less ▴'; } }, 'RAM and other settings ▾'); box.append(link, more); }
   return box;

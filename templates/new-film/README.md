@@ -1,8 +1,8 @@
 # New film starter
 
-Copy this folder into one of VideoHub's watched folders (default `<workspace>\films\<film-name>`, the workspace chosen in
-setup, usually `Documents\VideoHub`) and build the
-film in `film.js`. It already follows VideoHub's project contract (`docs/PROJECT-CONTRACT.md` in the VideoHub folder):
+Copy this folder into one of Edit Hub's watched folders (default `<workspace>\films\<film-name>`, the workspace chosen in
+setup, usually `Documents\EditHub`) and build the
+film in `film.js`. It already follows Edit Hub's project contract (`docs/PROJECT-CONTRACT.md` in the Edit Hub folder):
 
 | File | What it is | Adapt |
 |---|---|---|
@@ -14,12 +14,12 @@ film in `film.js`. It already follows VideoHub's project contract (`docs/PROJECT
 
 Then:
 1. `node make-audio.js` (or put your own `audio/mix.wav` there).
-2. Tell VideoHub the length once (and 2 parallel workers, the fastest setting measured): `hub_project({project: "<folder>", set: {title: "…", status: "in-progress", render: {workers: 2, env: {DUR: "10"}}}})`.
-3. `hub_live({project: "<folder>"})` — the film plays in VideoHub's live preview, no render.
+2. Tell Edit Hub the length once (and 2 parallel workers, the fastest setting measured): `hub_project({project: "<folder>", set: {title: "…", status: "in-progress", render: {workers: 2, env: {DUR: "10"}}}})`.
+3. `hub_live({project: "<folder>"})` — the film plays in Edit Hub's live preview, no render.
 4. The user leaves notes and presses **Send to Claude**; fix them in code; render (`hub_render({mode: "full"})`) only
    when the user asks for it. Later fixes: `hub_render({mode: "partial", notes: [ids]})` re-renders only those chunks.
 
-`render.js` loads `puppeteer-core` from this folder (`npm install`) or from VideoHub's own `node_modules` (the render
+`render.js` loads `puppeteer-core` from this folder (`npm install`) or from Edit Hub's own `node_modules` (the render
 queue passes `VIDEOHUB_DIR`), finds Edge or Chrome by itself (`CHROME` env overrides) and needs `ffmpeg` on PATH
 (`FFMPEG` env overrides). Run by hand: `node render.js 2` → `render/<folder>.mp4` with sound.
 
@@ -27,4 +27,4 @@ Speed without quality loss: when the page is one `VW`×`VH` canvas with nothing 
 are read straight from the canvas (lossless); otherwise they are PNG screenshots (lossless too, slower). Keep the whole
 picture on the canvas — draw captions on it, not as HTML over it. The encoder is `VIDEOHUB_ENCODER` = `auto` (graphics
 card when it can, else x264) | `nvenc` | `amf` | `qsv` | `x264`. Every frame must depend only on `t`: two browser copies
-render different chunks at the same time. Details: `docs/RENDER-SPEED.md` in the VideoHub folder.
+render different chunks at the same time. Details: `docs/RENDER-SPEED.md` in the Edit Hub folder.

@@ -28,7 +28,7 @@ export const modeOf = () => MODES.includes(config().directorMode) ? config().dir
 export function setMode({ mode } = {}) { if (!MODES.includes(mode)) throw Object.assign(new Error('mode is auto or acceptEdits'), { code: 400 }); saveConfig({ directorMode: mode }); return { mode, restart: !!run }; }
 // the conversation the chat continues: the last one of the crew folder (a new one after "New conversation")
 let run = null, sessionId, sessionHarness = 'claude', notify = () => { }, seq = 0;   // sessionHarness: whose conversation sessionId is
-// the chosen conversation is remembered per crew folder (in VideoHub's settings) and stays open until you pick or start another
+// the chosen conversation is remembered per crew folder (in Edit Hub's settings) and stays open until you pick or start another
 const chosen = () => (config().directorSessions || {})[crewDir()];
 function remember() { if (sessionId === undefined) return; const all = { ...(config().directorSessions || {}) }; all[crewDir()] = { id: sessionId, harness: sessionHarness }; saveConfig({ directorSessions: all }); }
 const current = () => {
@@ -39,7 +39,7 @@ const current = () => {
   }
   return sessionId;
 };
-const events = [];   // this conversation's events since VideoHub started (a page that opens later replays them)
+const events = [];   // this conversation's events since Edit Hub started (a page that opens later replays them)
 export const onDirector = fn => { notify = fn; };
 export const busy = () => !!(run?.working || run?.bg?.size);   // the Director's turn, or crew agents still working
 let convBriefs = new Map();   // this conversation's briefs: kept when its process restarts (Stop, new skills…), so continued agents keep their names
@@ -52,7 +52,7 @@ const textOf = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(b => b.
 // restored on resume), so one reply = these totals minus the last ones seen; estimates at API prices, not a bill
 export const modelTotals = mu => Object.fromEntries(Object.entries(mu || {}).map(([k, u]) => [k, { tokens: (u.inputTokens || 0) + (u.outputTokens || 0) + (u.cacheReadInputTokens || 0) + (u.cacheCreationInputTokens || 0), cost: u.costUSD || 0 }]));
 export function replyShare(prev, now) {
-  if (!prev || !(now.cost >= prev.cost)) return null;   // unknown start (VideoHub restarted) or a zeroed crash result
+  if (!prev || !(now.cost >= prev.cost)) return null;   // unknown start (Edit Hub restarted) or a zeroed crash result
   const models = {};
   for (const [k, v] of Object.entries(now.models || {})) { const p = prev.models?.[k] || { tokens: 0, cost: 0 }; if (v.tokens > p.tokens) models[k] = { tokens: v.tokens - p.tokens, cost: v.cost - p.cost }; }
   return { cost: now.cost - prev.cost, models };
@@ -65,7 +65,7 @@ const spent = new Map();   // conversation id → its last running totals
 const tag = (s, t) => (new RegExp(`<${t}>([\\s\\S]*?)</${t}>`).exec(s) || [])[1]?.trim() || '';
 // A notice names the agent in task-id and the call that last ran it in tool-use-id: the first Agent call, or the
 // SendMessage that continued it, so the agent id is matched first. A notice that is no crew agent's (a background
-// command the agent ran: ffmpeg, python…) gives no event. An agent id VideoHub has not seen (it restarted since):
+// command the agent ran: ffmpeg, python…) gives no event. An agent id Edit Hub has not seen (it restarted since):
 // id null, the caller looks it up in Claude Code's log of that agent (agentMetas).
 function finished(briefs, toolId, taskId, status, text) {
   const id = briefs.get('agent:' + taskId) || (briefs.has(toolId) ? toolId : null);
@@ -140,7 +140,7 @@ function startProcess({ resume } = {}, cmd, preArgs = []) {
       if (ev.kind === 'session' && ev.commands) commands = ev.commands;
       if (ev.kind === 'result') { r.working = false; ev.ctx = r.ctx || 0; ev.reply = replyShare(spent.get(sessionId), ev); if (ev.cost > 0) spent.set(sessionId, { cost: ev.cost, models: ev.models }); }
       if (ev.kind === 'limit') ev.account = r.account;
-      // a finished notice for an agent VideoHub has not seen launch (it restarted since): Claude Code's log names its call
+      // a finished notice for an agent Edit Hub has not seen launch (it restarted since): Claude Code's log names its call
       if (ev.kind === 'briefDone' && !ev.id) {
         const meta = agentMetas({ cwd: crewDir(), session: sessionId }).find(x => x.agentId === ev.agentId); if (!meta) continue;
         Object.assign(ev, { id: meta.toolUseId, agent: meta.agentType || ev.agent }); r.briefs.set('agent:' + ev.agentId, ev.id);
@@ -170,7 +170,7 @@ function catchUp(r) {
   if (!r.bg.size || !sessionId) return;
   for (const { id, meta } of stale(r.bg, r.seen, agentMetas({ cwd: crewDir(), session: sessionId }))) {
     r.bg.delete(id); r.done.add(id);
-    emit({ kind: 'briefDone', id, agent: meta.agentType || 'crew agent', agentId: meta.agentId, ok: true, status: 'completed', text: 'Finished. (VideoHub read this from Claude Code\'s own log: the usual "finished" notice did not arrive.)', busy: busy(), agents: r.bg.size });
+    emit({ kind: 'briefDone', id, agent: meta.agentType || 'crew agent', agentId: meta.agentId, ok: true, status: 'completed', text: 'Finished. (Edit Hub read this from Claude Code\'s own log: the usual "finished" notice did not arrive.)', busy: busy(), agents: r.bg.size });
   }
 }
 // OpenCode: one `opencode run --format json` per message, the conversation continued by its session id
@@ -190,7 +190,7 @@ function runOnce(text, cmd, preArgs = []) {
   return r;
 }
 
-// a message from you (or from VideoHub: review notes, a script question): starts the conversation if needed
+// a message from you (or from Edit Hub: review notes, a script question): starts the conversation if needed
 export function say({ text } = {}, cmd, preArgs) {
   if (typeof text !== 'string' || !text.trim()) throw Object.assign(new Error('Say or write something first.'), { code: 400 });
   const h = harness.current();

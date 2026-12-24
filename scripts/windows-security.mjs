@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SOURCE = ['package.json', 'SETUP.cmd', 'UPDATE.cmd', 'UNINSTALL.cmd', 'open.cmd', 'setup.ps1', 'update.ps1', 'uninstall.ps1',
+const SOURCE = ['package.json', 'SETUP.cmd', 'UPDATE.cmd', 'UNINSTALL.cmd', 'setup.ps1', 'update.ps1', 'uninstall.ps1',
   'scripts/install.mjs', 'server/platform.js', 'server/util.js', 'server/guard.js'];
 const sha256 = data => createHash('sha256').update(data).digest('hex');
 
@@ -21,20 +21,11 @@ export function inspectWindowsSecurity(root = ROOT, { filesystem: io = fs } = {}
       return { file, status: 'present', sha256: sha256(data), policyOverride: /-ExecutionPolicy\s+(?:Bypass|Unrestricted)|-EncodedCommand\b/i.test(data.toString('utf8')) };
     } catch (e) { return { file, status: e.code === 'ENOENT' ? 'missing' : 'unreadable' }; }
   });
-  const legacy = ['open.vbs', 'open.ps1'];
-  const guard = path.join(root, 'guard');
-  try {
-    if (!io.lstatSync(guard).isSymbolicLink() && contained(guard)) for (const file of io.readdirSync(guard)) {
-      if (/^(?:VideoHubAgent|RenderGuard)(?:\.old)?\.exe$/i.test(file)) legacy.push('guard/' + file);
-    }
-  } catch { }
-  const legacyFiles = legacy.filter(file => { try { return io.lstatSync(path.join(root, file)).isFile(); } catch { return false; } });
   return {
     schema: 1,
     sourceFingerprint: sha256(files.map(f => f.file + ':' + (f.sha256 || f.status)).join('\n')),
     nodeVersion: process.version,
     files,
-    legacyFiles,
     interpretation: 'Source metadata only. A matching fingerprint identifies these source files; it does not establish safety or an antivirus verdict. Include the security product, exact alert, affected file and this fingerprint when reporting an issue. No report is sent automatically.'
   };
 }
@@ -42,6 +33,6 @@ export function inspectWindowsSecurity(root = ROOT, { filesystem: io = fs } = {}
 // local addition: compare real paths, so a link (e.g. a junction to the install) still runs the script
 if (process.argv[1] && fs.realpathSync(path.resolve(process.argv[1])) === fs.realpathSync(fileURLToPath(import.meta.url))) {
   if (process.argv.slice(2).some(a => a !== '--help')) { console.error('Usage: node scripts/windows-security.mjs [--help]'); process.exitCode = 1; }
-  else if (process.argv.includes('--help')) console.log('Print local source fingerprints and retired Windows helper names. Reads this installation only; never uploads, executes helpers, changes security settings or writes files. This is not an antivirus scan.');
+  else if (process.argv.includes('--help')) console.log('Print local source fingerprints. Reads this installation only; never uploads, executes helpers, changes security settings or writes files. This is not an antivirus scan.');
   else console.log(JSON.stringify(inspectWindowsSecurity(), null, 2));
 }

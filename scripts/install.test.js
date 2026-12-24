@@ -17,22 +17,22 @@ function fixture(os = 'linux', installName = 'install') {
   write(path.join(hub, 'skill', 'edithub', 'SKILL.md'), '---\nname: videohub\ndescription: Fixture\n---\n{{VIDEOHUB_DIR}}/server/cli.js\n'); write(path.join(hub, 'claude', 'global-rule.md'), '{{VIDEOHUB_DIR}}/server/cli.js\n');
   write(path.join(hub, 'examples', 'hello-film', 'index.html'), '<canvas></canvas>'); write(path.join(hub, 'examples', 'hello-film', 'videohub-project.json'), '{"title":"Example"}');
   const env = { PATH: '', XDG_CONFIG_HOME: path.join(home, '.config'), XDG_DATA_HOME: path.join(home, '.local', 'share'), VIDEOHUB_DATA_DIR: path.join(hub, 'data'), VIDEOHUB_PORT: '7799', VIDEOHUB_NO_WINDOW: '1' };
-  const calls = [], platform = { OS: 'linux', IS_WIN: false, IS_MAC: false, IS_LINUX: true, dirs: { home, config: path.join(home, '.config', 'videohub'), desktop: path.join(home, 'Desktop') }, findTool: () => null, findBrowser: () => ({ path: null }), desktopEntry: () => '[Desktop Entry]\nName=Edit Hub\nExec="/home/me/VideoHub/open.sh"\n', pathKey: p => path.resolve(p), processList: async () => [], getAutostart: async () => false, setAutostart: async on => { calls.push(['startup', on]); return { code: 0 }; }, trash: async a => { calls.push(['trash', a]); return a.map(p => ({ path: p, ok: true })); }, openUrlWindow: u => calls.push(['open', u]) };
-  if (os === 'darwin') { platform.OS = 'darwin'; platform.IS_MAC = true; platform.IS_LINUX = false; platform.dirs.config = path.join(home, 'Library', 'Application Support', 'VideoHub'); platform.desktopEntry = () => { throw new Error('macOS must not create a desktop entry'); }; }
-  return { hub, home, workspace, env, platform, calls, log: () => {}, launch: false, discover: () => [], run: () => { throw new Error('No package or external command may run in this test'); } };
+  const calls = [], platform = { OS: 'linux', IS_WIN: false, IS_MAC: false, IS_LINUX: true, dirs: { home, config: path.join(home, '.config', 'videohub'), desktop: path.join(home, 'Desktop') }, findTool: () => null, findBrowser: () => ({ path: null }), pathKey: p => path.resolve(p), processList: async () => [], trash: async a => { calls.push(['trash', a]); return a.map(p => ({ path: p, ok: true })); } };
+  if (os === 'darwin') { platform.OS = 'darwin'; platform.IS_MAC = true; platform.IS_LINUX = false; platform.dirs.config = path.join(home, 'Library', 'Application Support', 'VideoHub'); }
+  return { hub, home, workspace, env, platform, calls, log: () => {}, discover: () => [], run: () => { throw new Error('No package or external command may run in this test'); } };
 }
 test('shell options accept every guided answer and reject typos before changes', () => {
-  const r = parseOptions(['setup', '--dry-run', '--yes', '--agents', 'claude,opencode', '--workspace', '/home/me/work', '--watch-found', 'no', '--gpu-encoder', 'yes', '--global-rule', 'yes', '--shortcut', 'no', '--startup', 'no', '--example', 'yes']); assert.equal(r.agents, 'claude,opencode'); assert.equal(r['dry-run'], true);
-  assert.throws(() => parseOptions(['setup', '--glob-rule', 'yes']), /Unknown option/); assert.throws(() => parseOptions(['setup', '--startup', 'maybe']), /must be/); assert.throws(() => parseOptions(['update', '--target']), /Missing/);
+  const r = parseOptions(['setup', '--dry-run', '--yes', '--agents', 'claude,opencode', '--workspace', '/home/me/work', '--watch-found', 'no', '--gpu-encoder', 'yes', '--global-rule', 'yes', '--example', 'yes']); assert.equal(r.agents, 'claude,opencode'); assert.equal(r['dry-run'], true);
+  assert.throws(() => parseOptions(['setup', '--glob-rule', 'yes']), /Unknown option/); assert.throws(() => parseOptions(['setup', '--example', 'maybe']), /must be/); assert.throws(() => parseOptions(['update', '--target']), /Missing/);
 });
-test('Linux setup dry-run writes no config, workspace, skill, launcher, or startup', async () => {
-  const o = fixture(), r = await runInstaller({ action: 'setup', yes: true, 'dry-run': true, workspace: o.workspace, agents: 'opencode', startup: 'yes' }, o);
-  assert.ok(r.actions.some(s => /write launcher/.test(s))); assert.equal(fs.existsSync(o.workspace), false); assert.equal(fs.existsSync(path.join(o.hub, 'data')), false); assert.equal(fs.existsSync(path.join(o.home, '.config')), false); assert.deepEqual(o.calls, []);
+test('Linux setup dry-run writes no config, workspace, or skill', async () => {
+  const o = fixture(), r = await runInstaller({ action: 'setup', yes: true, 'dry-run': true, workspace: o.workspace, agents: 'opencode' }, o);
+  assert.equal(fs.existsSync(o.workspace), false); assert.equal(fs.existsSync(path.join(o.hub, 'data')), false); assert.equal(fs.existsSync(path.join(o.home, '.config')), false); assert.deepEqual(o.calls, []);
 });
-test('fake-home Linux setup writes workspace, OpenCode integration, entry, example, and answers; rerun keeps settings', async () => {
-  const o = fixture(); let r = await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode', startup: 'yes' }, o); assert.deepEqual(r.warnings.filter(s => !/ffmpeg|Chrome|Chromium/.test(s)), []);
+test('fake-home Linux setup writes workspace, OpenCode integration, example, and answers; rerun keeps settings', async () => {
+  const o = fixture(); let r = await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode' }, o); assert.deepEqual(r.warnings.filter(s => !/ffmpeg|Chrome|Chromium/.test(s)), []);
   const configFile = path.join(o.hub, 'data', 'config.json'), config = JSON.parse(fs.readFileSync(configFile, 'utf8')); assert.equal(config.agentName, 'OpenCode'); assert.equal(config.baseDir, o.workspace);
-  assert.ok(fs.existsSync(path.join(o.workspace, 'films', 'hello-film', '.videohub', 'project.json'))); assert.ok(fs.existsSync(path.join(o.home, '.config', 'opencode', 'AGENTS.md'))); assert.ok(fs.existsSync(path.join(o.home, '.local', 'share', 'applications', 'edithub.desktop'))); assert.deepEqual(o.calls, [['startup', true]]);
+  assert.ok(fs.existsSync(path.join(o.workspace, 'films', 'hello-film', '.videohub', 'project.json'))); assert.ok(fs.existsSync(path.join(o.home, '.config', 'opencode', 'AGENTS.md'))); assert.equal(fs.existsSync(path.join(o.home, '.local')), false); assert.deepEqual(fs.readdirSync(path.join(o.home, 'Desktop')), []); assert.deepEqual(o.calls, []);
   config.agentName = 'My agent'; write(configFile, JSON.stringify(config)); r = await runInstaller({ action: 'setup', yes: true, workspace: path.join(o.home, 'other'), agents: 'opencode' }, o); assert.equal(JSON.parse(fs.readFileSync(configFile, 'utf8')).agentName, 'My agent'); assert.equal(fs.existsSync(path.join(o.workspace, 'films', 'hello-film-2')), false);
 });
 test('updater preserves data and backs up code without removing old files', async () => {
@@ -49,34 +49,22 @@ test('updater refuses active queues and unrelated processes; dry-run does not co
   await assert.rejects(runInstaller({ action: 'update', target }, { ...o, request: async () => ({ app: 'edithub', pid: 456 }) }), /another process/);
   await runInstaller({ action: 'update', target, 'dry-run': true }, { ...o, request: async () => { throw new Error('Dry run contacted server'); } }); assert.equal(fs.readFileSync(path.join(target, 'server', 'hub.js'), 'utf8'), '// old');
 });
-test('uninstall recycles only owned launchers and leaves work and program files', async () => {
-  const o = fixture(); await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode' }, o); o.calls.length = 0;
-  // Other installations can have their own Desktop shortcut.
-  write(path.join(o.home, 'Desktop', 'EditHub.desktop'), '# VideoHub install: /other-install\n[Desktop Entry]');
-  await runInstaller({ action: 'uninstall' }, { ...o, request: async () => null });
-  assert.ok(o.calls.filter(c => c[0] === 'trash').some(c => c[1].some(f => f.endsWith('edithub.desktop')))); assert.ok(!o.calls.filter(c => c[0] === 'trash').some(c => c[1].some(f => f.endsWith('EditHub.desktop')))); assert.ok(fs.existsSync(path.join(o.workspace, 'films', 'hello-film', 'index.html'))); assert.ok(fs.existsSync(path.join(o.hub, 'server', 'hub.js')));
-});
-test('launcher starts a detached local server and opens the window; server flag opens none', async () => {
-  const o = fixture(); let polls = 0, spawned = [];
-  const overrides = { ...o, request: async () => ++polls > 1 ? { app: 'edithub', pid: 999 } : null, spawnServer: (file, args, opts) => { spawned.push({ file, args, opts }); return { pid: 999, on() {}, unref() {} }; }, delay: async () => {} };
-  await runInstaller({ action: 'open' }, overrides); assert.equal(spawned.length, 1); assert.equal(spawned[0].opts.detached, true); assert.deepEqual(spawned[0].args, [path.join(o.hub, 'server', 'hub.js')]); assert.deepEqual(o.calls, [['open', 'http://127.0.0.1:7799']]);
-  polls = 0; o.calls.length = 0; await runInstaller({ action: 'open', server: true }, overrides); assert.deepEqual(o.calls, []);
-});
-test('macOS dry-run gives Homebrew hints and writes no Desktop command or Library settings', async () => {
+test('macOS dry-run gives Homebrew hints and writes no Library settings', async () => {
   const o = fixture('darwin'), r = await runInstaller({ action: 'setup', yes: true, 'dry-run': true, workspace: o.workspace, agents: 'opencode' }, o);
-  assert.ok(r.warnings.some(s => /brew install node ffmpeg/.test(s))); assert.ok(r.warnings.some(s => /brew install --cask google-chrome/.test(s))); assert.ok(r.actions.some(s => /EditHub\.command/.test(s))); assert.ok(!r.actions.some(s => /edithub\.desktop/i.test(s))); assert.equal(fs.existsSync(path.join(o.home, 'Library')), false); assert.equal(fs.existsSync(path.join(o.home, 'Desktop', 'EditHub.command')), false);
+  assert.ok(r.warnings.some(s => /brew install node ffmpeg/.test(s))); assert.ok(r.warnings.some(s => /brew install --cask google-chrome/.test(s))); assert.equal(fs.existsSync(path.join(o.home, 'Library')), false);
 });
-test('macOS setup creates a quoted executable Desktop command and Library installation record', async () => {
-  const o = fixture('darwin', "VideoHub's copy"); await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode' }, o);
-  const command = path.join(o.home, 'Desktop', 'EditHub.command'), text = fs.readFileSync(command, 'utf8'); assert.ok(text.startsWith('#!/bin/bash\n')); assert.ok(text.includes('# VideoHub install: ' + o.hub + '\n')); assert.ok(text.includes('/opt/homebrew/bin:/usr/local/bin:$PATH')); assert.ok(text.includes("exec '" + process.execPath.replaceAll("'", "'\\''") + "' '" + path.join(o.hub, 'scripts', 'install.mjs').replaceAll("'", "'\\''") + "' open \"$@\""));
-  if (!IS_WIN) assert.ok(fs.statSync(command).mode & 0o111);
-  assert.ok(fs.existsSync(path.join(o.home, 'Library', 'Application Support', 'VideoHub', 'install.json'))); assert.equal(fs.existsSync(path.join(o.home, '.local', 'share', 'applications')), false);
-  o.calls.length = 0; await runInstaller({ action: 'uninstall' }, { ...o, request: async () => null }); assert.ok(o.calls.some(c => c[0] === 'startup' && c[1] === false)); assert.ok(o.calls.some(c => c[0] === 'trash' && c[1].includes(command))); assert.ok(fs.existsSync(path.join(o.workspace, 'films', 'hello-film', 'index.html')));
+test('uninstall recycles only its own record and leaves work and program files', async () => {
+  const o = fixture(); await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode' }, o); o.calls.length = 0;
+  await runInstaller({ action: 'uninstall' }, { ...o, request: async () => null });
+  assert.ok(o.calls.some(c => c[0] === 'trash' && c[1].some(f => f.endsWith('install.json')))); assert.ok(fs.existsSync(path.join(o.workspace, 'films', 'hello-film', 'index.html'))); assert.ok(fs.existsSync(path.join(o.hub, 'server', 'hub.js')));
 });
-test('macOS setup and uninstall leave another installation\'s Desktop command unchanged', async () => {
-  const o = fixture('darwin'), command = path.join(o.home, 'Desktop', 'EditHub.command'), foreign = '#!/bin/bash\n# VideoHub install: /other-install\n'; write(command, foreign);
-  const r = await runInstaller({ action: 'setup', yes: true, workspace: o.workspace, agents: 'opencode' }, o); assert.ok(r.warnings.some(s => /another install/.test(s))); assert.equal(fs.readFileSync(command, 'utf8'), foreign);
-  o.calls.length = 0; await runInstaller({ action: 'uninstall' }, { ...o, request: async () => null }); assert.ok(!o.calls.some(c => c[0] === 'trash' && c[1].includes(command)));
+test('there is no desktop version: no window, shortcut or login start anywhere in the code', () => {
+  for (const d of ['server', 'scripts', 'ui']) for (const n of fs.readdirSync(path.join(ROOT, d), { recursive: true })) {
+    if (!/\.(js|mjs)$/.test(n) || /\.test\.js$/.test(n)) continue;
+    assert.doesNotMatch(fs.readFileSync(path.join(ROOT, d, n), 'utf8'), /openUrlWindow|--app=|CreateShortcut|CurrentVersion\\+Run\b|LaunchAgents|setAutostart/, d + '/' + n);
+  }
+  for (const action of ['open', 'autostart']) assert.throws(() => parseOptions([action]), /Unknown lifecycle action/);
+  for (const flag of ['--shortcut', '--startup']) assert.throws(() => parseOptions(['setup', flag, 'yes']), /Unknown option/);
 });
 test('updater identifies only direct Node hub launches and refuses nested source/target folders', async () => {
   const o = fixture(), target = path.join(path.dirname(o.hub), 'target'); write(path.join(target, 'server', 'hub.js'), '// old');
@@ -89,7 +77,6 @@ test('invalid config prevents package installation, server requests and code rep
   const o = fixture(), target = path.join(path.dirname(o.hub), 'target'); write(path.join(target, 'server', 'hub.js'), '// old'); write(path.join(o.hub, 'data', 'config.json'), '{ invalid');
   const noRequest = async () => { throw new Error('Should not contact a server'); };
   await assert.rejects(runInstaller({ action: 'setup', yes: true }, { ...o, request: noRequest }), /left as it is/);
-  await assert.rejects(runInstaller({ action: 'open' }, { ...o, request: noRequest }), /Cannot read/);
   await assert.rejects(runInstaller({ action: 'update', target }, { ...o, request: noRequest }), /Cannot read/); assert.equal(fs.readFileSync(path.join(target, 'server', 'hub.js'), 'utf8'), '// old');
 });
 test('updater verifies server termination before replacing any code', async () => {
@@ -109,10 +96,6 @@ test('updater refuses a reused PID and unavailable process inventory before send
 test('updater checks all file types before stopping the server or making a partial update', async () => {
   const o = fixture(), target = path.join(path.dirname(o.hub), 'target'); write(path.join(target, 'server', 'hub.js'), '// old'); write(path.join(target, 'skill'), 'conflicting file');
   await assert.rejects(runInstaller({ action: 'update', target }, { ...o, request: async () => { throw new Error('No server should be contacted'); } }), /different file types/); assert.equal(fs.readFileSync(path.join(target, 'server', 'hub.js'), 'utf8'), '// old');
-});
-test('launcher does not open a different program that wins a startup port race', async () => {
-  const o = fixture(); let polls = 0;
-  await assert.rejects(runInstaller({ action: 'open' }, { ...o, request: async () => ++polls === 1 ? null : { app: 'edithub', pid: 456 }, spawnServer: () => ({ pid: 999, on() {}, unref() {} }), delay: async () => {} }), /acquired the Edit Hub port/); assert.deepEqual(o.calls, []);
 });
 test('Windows lifecycle uses the same queue and ownership checks without allowing dry-run API contact', async () => {
   const o = fixture(), platform = { ...o.platform, IS_WIN: true }, stopped = [];
@@ -143,7 +126,7 @@ test('canonical update validation rejects nested junction aliases before stop or
   await assert.rejects(runInstaller({ action: 'validate-update', source: o.hub, target: nested }, noContact), /not nested/); await assert.rejects(runInstaller({ action: 'validate-update', source: o.hub, target: o.hub }, noContact), /same folder/);
   await runInstaller({ action: 'validate-update', source: o.hub, target: sibling }, noContact); assert.equal(fs.readdirSync(sibling).length, 0);
 });
-test('Bash launchers pass bash -n when a working Bash is available', t => {
+test('Bash entry points pass bash -n when a working Bash is available', t => {
   const version = spawnSync('bash', ['--version'], { encoding: 'utf8', timeout: 10000, windowsHide: true }); if (version.error || version.status !== 0) { t.skip('Bash is unavailable on this host; run bash -n on Linux/macOS'); return; }
-  for (const f of ['setup.sh', 'update.sh', 'uninstall.sh', 'open.sh']) { const r = spawnSync('bash', ['-n', f], { cwd: ROOT, encoding: 'utf8', timeout: 10000, windowsHide: true }); assert.equal(r.status, 0, f + ': ' + r.stderr); }
+  for (const f of ['setup.sh', 'update.sh', 'uninstall.sh']) { const r = spawnSync('bash', ['-n', f], { cwd: ROOT, encoding: 'utf8', timeout: 10000, windowsHide: true }); assert.equal(r.status, 0, f + ': ' + r.stderr); }
 });

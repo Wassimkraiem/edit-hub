@@ -6,7 +6,7 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-rem VideoHub uninstall: uses the installed Node.js runtime directly.
+rem Edit Hub uninstall: uses the installed Node.js runtime directly.
 node "%~dp0scripts\install.mjs" uninstall %*
 set "VIDEOHUB_EXIT=%ERRORLEVEL%"
 echo.

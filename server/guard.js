@@ -1,25 +1,25 @@
-// VideoHub's render protection, built into the hub (plain Node + OS tools; no helper program).
+// Edit Hub's render protection, built into the hub (plain Node + OS tools; no helper program).
 // The legacy guard\VideoHubAgent.exe (formerly RenderGuard.exe) was compiled during installation and used process
 // suspension and global hotkeys. Current protection uses Node and operating-system commands; it builds no helper.
 // What protection still does:
-//  - every render VideoHub's queue starts gets a CPU limit (processor affinity: a share of the cores) and low priority;
+//  - every render Edit Hub's queue starts gets a CPU limit (processor affinity: a share of the cores) and low priority;
 //    Windows passes both on to every process the render starts later (Chrome, ffmpeg)
 //  - free RAM is watched: below PauseMB the newest render slows down (idle priority, SlowCapPct of the cores), below
 //    CriticalMB every render does; when RAM is back they return to normal speed, oldest first
 //  - Slow down / Normal speed / Stop per render on the Renders page
 // What it no longer does: freeze (pause) a render, the Ctrl+Alt+End / Ctrl+Alt+Home hotkeys, and watching renders that
-// were started outside VideoHub's queue. The exported names stay the same, so the queue, cleanup and UI did not change.
+// were started outside Edit Hub's queue. The exported names stay the same, so the queue, cleanup and UI did not change.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { config } from './config.js';
 import { readJson, processAlive } from './util.js';
-import { dirs, capabilities, availableMemory, getAutostart, setAutostart, cleanupLegacyAutostart, setTreePriority, killTree } from './platform.js';
+import { dirs, capabilities, availableMemory, setTreePriority, killTree } from './platform.js';
 
 const RG = dirs.guard;   // Windows keeps RenderGuard so existing settings and history remain readable.
 const MB = 1048576, CORES = os.cpus().length;
 
-// ---------- settings (settings.txt, key=value). VideoHub is its only UI.
+// ---------- settings (settings.txt, key=value). Edit Hub is its only UI.
 const SETTINGS = path.join(RG, 'settings.txt');
 const DEFAULTS = { CapActive: 90, CapIdle: 100, IdleMin: 2, PauseMB: 700, CriticalMB: 500, SlowCapPct: 5, LowPrio: 1 };
 function readKv() {
@@ -35,7 +35,6 @@ function current() {
 let S = current();
 export async function guardSettings() {
   const out = current();
-  out.Startup = await getAutostart();
   out.exe = null; out.builtIn = true; out.capabilities = capabilities();
   return out;
 }
@@ -44,15 +43,13 @@ export async function saveGuardSettings(patch) {
   for (const k of Object.keys(DEFAULTS)) if (patch[k] != null) kv[k] = String(typeof patch[k] === 'boolean' ? (patch[k] ? 1 : 0) : Math.round(+patch[k]));
   fs.mkdirSync(RG, { recursive: true });
   fs.writeFileSync(SETTINGS, Object.entries(kv).map(([k, v]) => `${k}=${v}`).join('\r\n'));
-  if (patch.Startup != null) await setAutostart(!!patch.Startup);
-  await cleanupLegacyAutostart();   // the old agent's autostart, if an old install left it
   guardCommand('reload');
   return guardSettings();
 }
 // there is no agent program any more (kept for callers and old UIs)
 export const guardExe = () => null;
 
-// ---------- the renders VideoHub started (the queue tells us: guardTrack) and what was applied to them
+// ---------- the renders Edit Hub started (the queue tells us: guardTrack) and what was applied to them
 const tracked = new Map();   // root pid -> { rootPid, start, cwd, project, what, slow: null|'RAM'|'manual', applied, changedAt }
 let timer = null, lastRamChange = 0, updated = null;
 export function guardTrack(pid, info = {}) {
@@ -133,7 +130,7 @@ export function guardCommand(action, rootPid) {
   return { ok: true, note };
 }
 
-// on while VideoHub is used (a page is open or a render runs); off when the hub idles out: renders back to normal
+// on while Edit Hub is used (a page is open or a render runs); off when the hub idles out: renders back to normal
 export async function guardProcRunning() { return !!timer; }
 export async function ensureGuard() {
   if (timer) return false;

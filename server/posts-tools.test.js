@@ -4,12 +4,13 @@ import http from 'node:http';
 import { isShowHash } from './util.js';
 
 // a fake hub: records every request; tools.js reads VIDEOHUB_PORT when it loads, so import it after listening
+let pageOpen = true;
 const seen = [], CREW = process.cwd() + '\\.test-tmp\\tools-crew';
 const hub = http.createServer((req, res) => {
   let body = ''; req.on('data', c => body += c); req.on('end', () => {
     seen.push({ method: req.method, url: req.url, body: body ? JSON.parse(body) : null });
     const out = req.url === '/api/crews' ? [{ name: 'x', dir: 'C:\\other', active: false }, { name: 'tools', dir: CREW, active: true }]
-      : req.url === '/api/show' ? { how: 'window' } : req.url.startsWith('/api/posts/values') ? { values: { headline: 'ok' } }
+      : req.url === '/api/show' ? { how: pageOpen ? 'window' : 'none' } : req.url.startsWith('/api/posts/values') ? { values: { headline: 'ok' } }
       : req.url.startsWith('/api/posts/notes') ? [{ id: 1, x: 0.5, y: 0.25, text: 'bigger', status: 'open' }]
       : req.url.startsWith('/api/posts/render') ? { results: [{ dir: 'p1', files: ['a.png'] }, { dir: 'p2', error: 'boom' }] }
       : req.url.startsWith('/api/posts/note') ? { id: 1, status: 'fixed', reply: 'done' } : {};
@@ -33,7 +34,12 @@ test('hub_post_live opens the posts route for the active crew and says to stop',
   const t = await TOOLS.hub_post_live.run({ style: 'plain', post: 'C:\\p\\1', format: '4:5' });
   const show = seen.find(r => r.url === '/api/show');
   assert.equal(show.body.hash, '#/posts/tools-crew/plain?post=C%3A%5Cp%5C1&format=4%3A5');
-  assert.match(t, /STOP/);
+  assert.match(t, /STOP/); assert.match(t, /switched to http:/);
+});
+
+test('with no Edit Hub page open, the tool gives the agent the address to open', async () => {
+  pageOpen = false;
+  try { assert.match(await TOOLS.hub_post_live.run({ style: 'plain' }), /Open this page for the user now.*http:\/\/127\.0\.0\.1:\d+\/#\/posts\/tools-crew\/plain/); } finally { pageOpen = true; }
 });
 
 test('crew accepts an id or an absolute folder; an unknown crew is an error', async () => {

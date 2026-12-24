@@ -1,5 +1,4 @@
 // OS integration lives here so queue, cleanup and UI retain the same contracts.
-import { APP, ID, FILE } from './identity.js';
 import fsDefault from 'node:fs';
 import osDefault from 'node:os';
 import pathDefault from 'node:path';
@@ -8,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const install = pathDefault.resolve(pathDefault.dirname(fileURLToPath(import.meta.url)), '..');
 function runDefault(file, args, opts = {}) { return new Promise(resolve => execFile(file,args,{ windowsHide:true,maxBuffer:64<<20,...opts },(e,stdout,stderr)=>resolve({code:e?.code??0,stdout:String(stdout||''),stderr:String(stderr||'')}))); }
 // Dependencies are injectable: all three OS contracts can be tested on any host.
-export function createPlatform({ osName = process.platform, env = process.env, home = osDefault.homedir(), temp = osDefault.tmpdir(), fs = fsDefault, os = osDefault, path = pathDefault, spawn = spawnDefault, run = runDefault, runSync = execFileSync, hubDir = install, kill = process.kill.bind(process), uid = () => process.getuid?.() ?? null, delay = ms => new Promise(r => setTimeout(r,ms)), now = Date.now, desktopDir = null, nodePath = process.execPath } = {}) {
+export function createPlatform({ osName = process.platform, env = process.env, home = osDefault.homedir(), temp = osDefault.tmpdir(), fs = fsDefault, os = osDefault, path = pathDefault, spawn = spawnDefault, run = runDefault, runSync = execFileSync, hubDir = install, kill = process.kill.bind(process), uid = () => process.getuid?.() ?? null, delay = ms => new Promise(r => setTimeout(r,ms)), now = Date.now, nodePath = process.execPath } = {}) {
 if (osName !== 'win32') return createUnixPlatform({ osName, env, home, temp, fs, os, path, spawn, run, runSync, hubDir, kill, delay, uid, now, nodePath });
 const OS = osName, IS_WIN = OS === 'win32', IS_MAC = OS === 'darwin', IS_LINUX = OS === 'linux';
 const HUB_DIR = hubDir, DATA_DIR = env.VIDEOHUB_DATA_DIR || path.join(HUB_DIR,'data');
@@ -47,7 +46,6 @@ const findBrowser = () => {
  return {edge:TOOLS.edge,chrome:TOOLS.chrome,chromium:null,path:override||TOOLS.edge||TOOLS.chrome};
 };
 function detached(file,args,opts={}) { if(env.VIDEOHUB_NO_WINDOW) return Promise.resolve(); return new Promise((resolve,reject)=>{try { const c=spawn(file,args,{detached:true,stdio:'ignore',windowsHide:true,...opts}); c.once('error',reject); c.once('spawn',()=>{c.unref();resolve();}); }catch(e){reject(e);} }); }
-function openUrlWindow(url) { const exe=findBrowser().path; return exe ? detached(exe,['--app='+url],{windowsHide:false}) : detached('cmd',['/c','start','',url]); }
 function fileOpenPlan(target,{select=false}={}) { return { command:'explorer.exe',args:[select?'/select,"'+target+'"':'"'+target+'"'],opts:{windowsVerbatimArguments:true} }; }
 function reveal(target,{select=false}={}) { const p=fileOpenPlan(target,{select}); return detached(p.command,p.args,p.opts); }
 const openPath = target => reveal(target);
@@ -86,7 +84,7 @@ function recycleStream(items, onItem) {
   return new Promise(resolve => {
     if (!items.length) return resolve();
     const listFile = path.join(DATA_DIR, `recycle-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
-    writeJson(listFile, items.map(i => ({ path: i.path, size: i.size || 0, ...(i.shortcut ? { shortcut: i.shortcut } : {}) })));
+    writeJson(listFile, items.map(i => ({ path: i.path, size: i.size || 0 })));
     const ps = `
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName Microsoft.VisualBasic
@@ -103,12 +101,6 @@ foreach ($i in @($items)) {
   $c = $caps[$i.path.Substring(0, 2).ToUpper()]
   if (-not $c -or $c.nuke -eq 1) { $r = -3 } elseif ([int64]$i.size -gt [int64]($c.max * 0.9)) { $r = -2 } else {
     try {
-      if ($i.shortcut) {
-        if ([IO.File]::GetAttributes([string]$i.path) -band [IO.FileAttributes]::ReparsePoint) { throw 'Shortcut changed; left untouched.' }
-        $current = (New-Object -ComObject WScript.Shell).CreateShortcut([string]$i.path)
-        $file = Get-Item -LiteralPath ([string]$i.path) -Force
-        if ($file.LastWriteTimeUtc.Ticks.ToString() -ne [string]$i.shortcut.stamp -or $file.Length -ne $i.shortcut.size -or $current.TargetPath -ine [string]$i.shortcut.target -or $current.Arguments -cne [string]$i.shortcut.arguments -or $current.WorkingDirectory -ine [string]$i.shortcut.workingDirectory) { throw 'Shortcut changed; left untouched.' }
-      }
       if ([IO.Directory]::Exists([string]$i.path)) {
         [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteDirectory([string]$i.path, [Microsoft.VisualBasic.FileIO.UIOption]::OnlyErrorDialogs, [Microsoft.VisualBasic.FileIO.RecycleOption]::SendToRecycleBin, [Microsoft.VisualBasic.FileIO.UICancelOption]::ThrowException)
       } else {
@@ -166,7 +158,7 @@ function notify(title, body) {
 }
 
 
-async function processList() { const script=`Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ n = $_.Name; p = [int]$_.ProcessId; pp = [int]$_.ParentProcessId; m = [int64]$_.PrivatePageCount; h = [bool]($_.CommandLine -match '--headless|--app=http://127\\.0\\.0\\.1'); cmd = $_.CommandLine; start = $_.CreationDate } } | ConvertTo-Json -Compress`; const r=await run('powershell',['-NoProfile','-NonInteractive','-Command',script],{maxBuffer:16<<20,timeout:20000}); if(r.code!==0) return null; try{return [].concat(JSON.parse(r.stdout)).filter(Boolean).map(r=>({pid:r.p,ppid:r.pp,name:r.n,cmd:r.cmd||'',rssBytes:r.m,start:r.start,headless:r.h}));}catch{return null;} }
+async function processList() { const script=`Get-CimInstance Win32_Process | ForEach-Object { [pscustomobject]@{ n = $_.Name; p = [int]$_.ProcessId; pp = [int]$_.ParentProcessId; m = [int64]$_.PrivatePageCount; h = [bool]($_.CommandLine -match '--headless'); cmd = $_.CommandLine; start = $_.CreationDate } } | ConvertTo-Json -Compress`; const r=await run('powershell',['-NoProfile','-NonInteractive','-Command',script],{maxBuffer:16<<20,timeout:20000}); if(r.code!==0) return null; try{return [].concat(JSON.parse(r.stdout)).filter(Boolean).map(r=>({pid:r.p,ppid:r.pp,name:r.n,cmd:r.cmd||'',rssBytes:r.m,start:r.start,headless:r.h}));}catch{return null;} }
 async function killTree(pid) { if(!Number.isSafeInteger(+pid)||+pid<=0) return; const r=await run('taskkill',['/PID',String(pid),'/T','/F']); if(r.code!==0) throw new Error(r.stderr||'Could not stop process tree'); }
 async function setTreePriority(rootPid,level,cores) {
  const prio={normal:'Normal',low:'BelowNormal',idle:'Idle'}[level]||'Normal';
@@ -180,124 +172,6 @@ const commandHasPath = (command,file) => {
  const slashes = s => String(s||'').replace(/[\\/]+/g,'/').toLowerCase();
  return new RegExp('(?:^|[\\s"])'+slashes(file).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?=$|[\\s"])').test(slashes(command));
 };
-function windowsArgs(value) {
- const args=[]; let text='',quoted=false,active=false; const source=String(value||'');
- for(let i=0;i<source.length;i++) {
-  const c=source[i];
-  if(c==='\\') { let count=1; while(source[i+1]==='\\'){count++;i++;} if(source[i+1]==='"'){text+='\\'.repeat(Math.floor(count/2));i++;if(count%2)text+='"';else quoted=!quoted;}else text+='\\'.repeat(count);active=true; }
-  else if(c==='"'){quoted=!quoted;active=true;}
-  else if(/\s/.test(c)&&!quoted){if(active){args.push(text);text='';active=false;}}
-  else {text+=c;active=true;}
- }
- if(quoted) return null; if(active)args.push(text); return args;
-}
-function launcherInstall(target, args) {
- if(!path.isAbsolute(target)||!args) return null;
- const base=path.basename(target).toLowerCase(), same=(a,b)=>a?.toLowerCase()===b;
- let script=null,kind=null;
- if(base==='node.exe') {
-  if(args.length===1&&same(path.basename(args[0]),'hub.js')&&same(path.basename(path.dirname(args[0])),'server')) {script=args[0];kind='node';}
-  else if((args.length===2||(args.length===3&&same(args[2],'--server')))&&same(args[1],'open')&&same(path.basename(args[0]),'install.mjs')&&same(path.basename(path.dirname(args[0])),'scripts')) {script=args[0];kind='node';}
-  if(script&&path.isAbsolute(script))return {install:path.dirname(path.dirname(script)),kind};
- } else if(['wscript.exe','cscript.exe'].includes(base)) {
-  if((args.length===1||(args.length===2&&same(args[1],'--server')))&&same(path.basename(args[0]),'open.vbs')) {script=args[0];kind='legacy';}
- } else if(['powershell.exe','pwsh.exe'].includes(base)) {
-  let i=0; const options={noprofile:0,nologo:0,noninteractive:0,sta:0,windowstyle:1,executionpolicy:1};
-  while(i<args.length&&args[i].toLowerCase()!=='-file') {const key=args[i].replace(/^-+/,'').toLowerCase();if(!Object.hasOwn(options,key))return null;i+=1+options[key];}
-  if(i<args.length&&i+2===args.length&&same(path.basename(args[i+1]),'open.ps1')) {script=args[i+1];kind='legacy';}
- } else if(['open.vbs','open.ps1','open.cmd'].includes(base)&&(args.length===0||(args.length===1&&same(args[0],'--server')))) {script=target;kind='legacy';}
- return script&&path.isAbsolute(script)?{install:path.dirname(script),kind}:null;
-}
-function installOwnership(value) {
- if(typeof value!=='string')return {owned:false,identityKnown:false,canonicalInstall:null};
- const lexical=path.resolve(value).toLowerCase()===path.resolve(HUB_DIR).toLowerCase();
- try {const real=fs.realpathSync?.native||fs.realpathSync;if(typeof real!=='function')throw new Error('unavailable');const canonical=real(value),hub=real(HUB_DIR);return {owned:canonical.toLowerCase()===hub.toLowerCase(),identityKnown:true,canonicalInstall:canonical};}
- catch{return {owned:lexical,identityKnown:lexical,canonicalInstall:null};}
-}
-async function jsonCommand(script,label) {
- const r=await run('powershell.exe',['-NoProfile','-NonInteractive','-Command',script]);
- if(r.code!==0)throw new Error(label+': '+(r.stderr||'Windows command failed').trim().slice(-300));
- try{return JSON.parse(r.stdout.trim());}catch{throw new Error(label+': Windows returned unreadable data.');}
-}
-async function readRunValue(name) {
- const value=await jsonCommand("$ErrorActionPreference = 'Stop'; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Run'); $value = if ($key) { $key.GetValue("+q(name)+", $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }; [pscustomobject]@{ exists = ($null -ne $value); command = $value } | ConvertTo-Json -Compress",'Could not read login startup');
- if(typeof value?.exists!=='boolean'||(value.exists&&typeof value.command!=='string'))throw new Error('Login startup has an unsupported value; left unchanged.');
- return value;
-}
-async function mutateRunValue(name,expected,command) {
- const file=path.join(DATA_DIR,`startup-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
- writeJson(file,{name,expected,command});
- const ps=["$ErrorActionPreference = 'Stop'",'[Console]::OutputEncoding = [Text.Encoding]::UTF8',`$request = Get-Content -LiteralPath ${q(file)} -Raw -Encoding UTF8 | ConvertFrom-Json`,
-  "$key = if ($null -ne $request.command) { [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Run') } else { [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Software\\Microsoft\\Windows\\CurrentVersion\\Run', $true) }",
-  '$value = if ($key) { $key.GetValue([string]$request.name, $null, [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames) } else { $null }',
-  "if (($null -ne $value) -ne [bool]$request.expected.exists -or ($null -ne $value -and ($value -isnot [string] -or $value -cne [string]$request.expected.command))) { throw 'Login startup changed; left unchanged.' }",
-  'if ($null -ne $request.command) { $key.SetValue([string]$request.name, [string]$request.command, [Microsoft.Win32.RegistryValueKind]::String) } elseif ($key -and $null -ne $value) { $key.DeleteValue([string]$request.name, $false) }',
-  'if ($key) { $key.Close() }; [pscustomobject]@{ saved = $true } | ConvertTo-Json -Compress'].join('\n');
- try {const result=await jsonCommand(ps,'Could not change login startup');if(result?.saved!==true)throw new Error('Windows did not confirm login startup was changed.');return result;}finally{try{fs.unlinkSync(file);}catch{}}
-}
-async function getAutostartState() {
- const empty={exists:false,owned:false,command:null,install:null};
- try {
-  const value=await readRunValue(FILE);
-  const tokens=windowsArgs(value.command), recognized=tokens?.length?launcherInstall(tokens[0],tokens.slice(1)):null;
-  return {...empty,exists:value.exists,command:value.command,install:recognized?.install||null,...installOwnership(recognized?.install)};
- }catch(e){return {...empty,exists:null,error:e.message};}
-}
-const shortcutFallback=path.join(desktopDir||DESKTOP,FILE+'.lnk');
-async function shortcutCommand(data) {
- const file=path.join(DATA_DIR,`shortcut-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}.json`);
- writeJson(file,{...data,desktop:desktopDir});
- const ps=["$ErrorActionPreference = 'Stop'",'[Console]::OutputEncoding = [Text.Encoding]::UTF8',`$request = Get-Content -LiteralPath ${q(file)} -Raw -Encoding UTF8 | ConvertFrom-Json`,
-  '$shell = New-Object -ComObject WScript.Shell',"$desktop = if ($request.desktop) { [string]$request.desktop } else { [string]$shell.SpecialFolders.Item('Desktop') }", "if (-not [IO.Path]::IsPathRooted($desktop)) { throw 'Desktop location is unavailable.' }", "$path = [IO.Path]::Combine($desktop, '"+FILE+".lnk')",'$exists = [IO.File]::Exists($path)',
-  "if ([IO.Directory]::Exists($path) -or ($exists -and ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint))) { throw 'Desktop shortcut is not a regular file; left unchanged.' }",'$link = $shell.CreateShortcut($path)',
-  "if ($request.action -eq 'write') {",
-  " if ($path -ine [string]$request.expected.path -or $exists -ne [bool]$request.expected.exists) { throw 'Desktop shortcut changed; left unchanged.' }",
-  " if ($exists) { $old = Get-Item -LiteralPath $path -Force; if ($old.LastWriteTimeUtc.Ticks.ToString() -ne [string]$request.expected.stamp -or $old.Length -ne $request.expected.size -or $link.TargetPath -ine [string]$request.expected.target -or $link.Arguments -cne [string]$request.expected.arguments -or $link.WorkingDirectory -ine [string]$request.expected.workingDirectory) { throw 'Desktop shortcut changed; left unchanged.' } }",
-  ' $link.TargetPath = [string]$request.target; $link.Arguments = [string]$request.arguments; $link.WorkingDirectory = [string]$request.workingDirectory; $link.Description = [string]$request.description; $link.IconLocation = [string]$request.icon; $link.WindowStyle = 7; $link.Save()',
-  ' [pscustomobject]@{ saved = $true } | ConvertTo-Json -Compress',
-  '} else {',
-  ' $info = if ($exists) { Get-Item -LiteralPath $path -Force } else { $null }',
-  ' [pscustomobject]@{ path = $path; exists = $exists; target = [string]$link.TargetPath; arguments = [string]$link.Arguments; workingDirectory = [string]$link.WorkingDirectory; stamp = $(if ($info) { $info.LastWriteTimeUtc.Ticks.ToString() } else { $null }); size = $(if ($info) { $info.Length } else { 0 }) } | ConvertTo-Json -Compress',
-  '}'].join('\n');
- try{return await jsonCommand(ps,'Could not '+(data.action==='write'?'save':'read')+' Desktop shortcut');}finally{try{fs.unlinkSync(file);}catch{}}
-}
-async function getShortcut() {
- const empty={path:shortcutFallback,exists:false,owned:false,install:null,target:null,arguments:null};
- try {
-  const value=await shortcutCommand({action:'read'});
-  if(!value||typeof value.exists!=='boolean'||!path.isAbsolute(value.path)||path.basename(value.path).toLowerCase()!==(FILE+'.lnk').toLowerCase())throw new Error('Windows returned an invalid Desktop shortcut location.');
-  if(value.exists&&(typeof value.target!=='string'||typeof value.arguments!=='string'||typeof value.stamp!=='string'||!Number.isFinite(value.size)))throw new Error('Desktop shortcut metadata is unreadable; left unchanged.');
-  const recognized=value.exists?launcherInstall(value.target,windowsArgs(value.arguments)):null;
-  return {...empty,...value,install:recognized?.install||null,kind:recognized?.kind||null,...installOwnership(recognized?.install)};
- }catch(e){return {...empty,exists:null,error:e.message};}
-}
-async function setShortcut(on) {
- const current=await getShortcut(); if(current.error)throw new Error(current.error);
- if(current.exists&&!current.owned)throw new Error('Desktop shortcut belongs to another install; left unchanged.');
- if(on) {
-  const icon=path.join(HUB_DIR,'data','app.ico');
-  const saved=await shortcutCommand({action:'write',expected:current,target:TOOLS.node,arguments:'"'+path.join(HUB_DIR,'scripts','install.mjs')+'" open',workingDirectory:HUB_DIR,description:APP+' local video studio',icon:fs.existsSync(icon)?icon:TOOLS.node});
-  if(saved?.saved!==true)throw new Error('Windows did not confirm the Desktop shortcut was saved.');
-  return {path:current.path,changed:true,owned:true,exists:true};
- }
- if(!current.exists)return {path:current.path,changed:false,owned:false,exists:false};
- const [removed]=await trash([{path:current.path,size:current.size,shortcut:current}]);
- if(!removed?.ok)throw new Error(removed?.error||'Could not move the Desktop shortcut to the Recycle Bin.');
- return {path:current.path,changed:true,owned:true,exists:false};
-}
-async function getAutostart() {const state=await getAutostartState();if(state.error)throw new Error(state.error);return state.exists&&state.owned;}
-async function setAutostart(on) {
- const current=await getAutostartState();
- if(current.error)throw new Error(current.error);
- if(current.exists&&!current.owned) throw new Error('Autostart belongs to another install; left unchanged.');
- if(!on&&!current.exists) return;
- return mutateRunValue(FILE,current,on?`"${TOOLS.node}" "${path.join(HUB_DIR,'scripts','install.mjs')}" open --server`:null);
-}
-async function cleanupLegacyAutostart() {
- const state=await readRunValue('RenderGuard');
- const executable=windowsArgs(state.command)?.[0];
- if(executable&&['videohubagent.exe','renderguard.exe'].includes(path.basename(executable).toLowerCase())&&path.basename(path.dirname(executable)).toLowerCase()==='guard'&&installOwnership(path.dirname(path.dirname(executable))).owned) return mutateRunValue('RenderGuard',state,null);
-}
 const shellCommand=cmd=>({file:'cmd.exe',args:['/d','/s','/c','"'+cmd+'"'],opts:{windowsVerbatimArguments:true}});
 const renderSpawnOptions={windowsHide:true};
 function gpuNames() {
@@ -313,9 +187,9 @@ function gpuNames() {
 
 const capabilities = () => ({ platform: OS, cpuAffinity: true, cpuLimitReason: null, trashLabel: 'Recycle Bin', fileManager: 'Explorer' });
 const casePath = value => String(value).toLowerCase(), pathKey = value => casePath(path.resolve(value)), availableMemory = () => os.freemem();
-return {getShortcut,setShortcut,getAutostartState,casePath,capabilities,pathKey,availableMemory,OS,IS_WIN,IS_MAC,IS_LINUX,dirs,TOOLS,findTool,findBrowser,openUrlWindow,fileOpenPlan,reveal,openPath,pickFolder,trash,recycleStream,volumes,notify,processList,killTree,setTreePriority,getAutostart,setAutostart,cleanupLegacyAutostart,shellCommand,renderSpawnOptions,gpuNames};
+return {casePath,capabilities,pathKey,availableMemory,OS,IS_WIN,IS_MAC,IS_LINUX,dirs,TOOLS,findTool,findBrowser,fileOpenPlan,reveal,openPath,pickFolder,trash,recycleStream,volumes,notify,processList,killTree,setTreePriority,shellCommand,renderSpawnOptions,gpuNames};
 }
-export const {getShortcut,setShortcut,getAutostartState,casePath,desktopEntry,capabilities,pathKey,availableMemory,OS,IS_WIN,IS_MAC,IS_LINUX,dirs,TOOLS,findTool,findBrowser,openUrlWindow,fileOpenPlan,reveal,openPath,pickFolder,trash,recycleStream,volumes,notify,processList,killTree,setTreePriority,getAutostart,setAutostart,cleanupLegacyAutostart,shellCommand,renderSpawnOptions,gpuNames}=createPlatform();
+export const {casePath,capabilities,pathKey,availableMemory,OS,IS_WIN,IS_MAC,IS_LINUX,dirs,TOOLS,findTool,findBrowser,fileOpenPlan,reveal,openPath,pickFolder,trash,recycleStream,volumes,notify,processList,killTree,setTreePriority,shellCommand,renderSpawnOptions,gpuNames}=createPlatform();
 
 // Unix integration shares the public Windows contract; only this module selects OS behavior.
 function createUnixPlatform({ osName: OS, env, home, temp, fs, os, path, spawn, run, runSync, hubDir, kill, delay, uid, now, nodePath }) {
@@ -367,11 +241,6 @@ function createUnixPlatform({ osName: OS, env, home, temp, fs, os, path, spawn, 
     }
     const p = fileOpenPlan(target, { select }); return launch(p.command, p.args);
   }
-  const openUrlWindow = url => {
-    const b = findBrowser().path; if (!b) return openPath(url);
-    const appEnd = b.indexOf('.app/');
-    return IS_MAC && appEnd >= 0 ? launch('open', ['-na', b.slice(0, appEnd + 4), '--args', '--app=' + url]) : launch(b, ['--app=' + url]);
-  };
   async function pickFolder({ title = 'Choose folder', start = '' } = {}) {
     if (IS_MAC) {
       if (env.VIDEOHUB_NO_WINDOW) return null;
@@ -500,36 +369,6 @@ function createUnixPlatform({ osName: OS, env, home, temp, fs, os, path, spawn, 
     if (failure) throw new Error(failure);
     return { cpuAffinity: !!taskset, priority: true };
   }
-  const startupFile = IS_MAC ? path.join(home, 'Library', 'LaunchAgents', 'com.'+ID+'.hub.plist') : path.join(env.XDG_CONFIG_HOME || path.join(home, '.config'), 'autostart', ID+'.desktop');
-  const desktopQuote = s => '"' + String(s).replace(/[%]/g, '%%').replace(/[\\"$`]/g, '\\$&') + '"';
-  const desktopEntry = (server = false) => `[Desktop Entry]\nType=Application\nName=${APP}\nComment=Local video review studio\nExec=${desktopQuote(process.execPath)} ${desktopQuote(path.join(hubDir,'scripts','install.mjs'))} open${server ? ' --server' : ''}\nIcon=${path.join(hubDir,'ui','icon.svg')}\nTerminal=false\nCategories=AudioVideo;Video;\nX-${FILE}-Install=${hubDir}\n`;
-  const xml = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
-  const launchAgent = () => `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict>\n<key>Label</key><string>com.${ID}.hub</string>\n<key>ProgramArguments</key><array><string>${xml(TOOLS.node)}</string><string>${xml(path.join(hubDir,'server','hub.js'))}</string></array>\n<key>WorkingDirectory</key><string>${xml(hubDir)}</string>\n<key>EnvironmentVariables</key><dict><key>PATH</key><string>${xml(toolDirs.join(':'))}</string></dict>\n<key>RunAtLoad</key><true/>\n<key>${FILE}Install</key><string>${xml(hubDir)}</string>\n</dict></plist>\n`;
-  const ownsStartup = () => { try { const data = String(fs.readFileSync(startupFile, 'utf8')); return IS_MAC ? data.includes(`<key>${FILE}Install</key><string>` + xml(hubDir) + '</string>') : data.includes(`X-${FILE}-Install=` + hubDir + '\n'); } catch { return false; } };
-  const launchDomain = () => { const id = uid(); if (id == null) throw new Error('The login user is unavailable; autostart was left unchanged.'); return 'gui/' + id; };
-  const getAutostart = async () => {
-    if (!ownsStartup()) return false;
-    if (!IS_MAC) return true;
-    try { return (await run('launchctl', ['print', launchDomain() + '/com.'+ID+'.hub'])).code === 0; } catch { return false; }
-  };
-  async function setAutostart(on) {
-    if (exists(startupFile) && !ownsStartup()) throw new Error('Autostart belongs to another install; left unchanged.');
-    if (IS_MAC) {
-      const domain = launchDomain();
-      if (on) {
-        if (await getAutostart()) return;
-        fs.mkdirSync(path.dirname(startupFile), { recursive: true }); fs.writeFileSync(startupFile, launchAgent());
-        const r = await run('launchctl', ['bootstrap', domain, startupFile]); if (r.code !== 0) throw new Error('Could not enable login startup: ' + (r.stderr || 'launchctl bootstrap failed'));
-      } else if (ownsStartup()) {
-        if (await getAutostart()) { const r = await run('launchctl', ['bootout', domain, startupFile]); if (r.code !== 0) throw new Error('Could not disable login startup: ' + (r.stderr || 'launchctl bootout failed')); }
-        const [r] = await trash([startupFile]); if (!r.ok) throw new Error(r.error);
-      }
-      return;
-    }
-    if (on) { fs.mkdirSync(path.dirname(startupFile), { recursive: true }); fs.writeFileSync(startupFile, desktopEntry(true)); }
-    else if (ownsStartup()) { const [r] = await trash([startupFile]); if (!r.ok) throw new Error(r.error); }
-  }
-  const cleanupLegacyAutostart = async () => {};
   const shellCommand = cmd => ({ file: '/bin/sh', args: ['-c', cmd], opts: {} });
   const renderSpawnOptions = { detached: true };
   async function gpuNames() { if (IS_MAC) return []; const tool = findTool('lspci'); if (!tool) return []; const r = await run(tool, []); return r.code === 0 ? r.stdout.split(/\r?\n/).filter(s => /VGA|3D controller|Display controller/i.test(s)) : []; }
@@ -548,5 +387,5 @@ function createUnixPlatform({ osName: OS, env, home, temp, fs, os, path, spawn, 
     } catch { }
     memoryCache = { at: now(), bytes }; return bytes;
   }
-  return { OS, IS_WIN, IS_MAC, IS_LINUX, dirs, TOOLS, findTool, findBrowser, openUrlWindow, fileOpenPlan, reveal, openPath, pickFolder, trash, recycleStream, volumes, notify, processList, killTree, setTreePriority, getAutostart, setAutostart, cleanupLegacyAutostart, shellCommand, renderSpawnOptions, gpuNames, capabilities, casePath, pathKey, availableMemory, desktopEntry };
+  return { OS, IS_WIN, IS_MAC, IS_LINUX, dirs, TOOLS, findTool, findBrowser, fileOpenPlan, reveal, openPath, pickFolder, trash, recycleStream, volumes, notify, processList, killTree, setTreePriority, shellCommand, renderSpawnOptions, gpuNames, capabilities, casePath, pathKey, availableMemory };
 }

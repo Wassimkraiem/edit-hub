@@ -1,16 +1,16 @@
 # The project contract
 
-What a film project must look like for each VideoHub feature. Everything here is read from the code
+What a film project must look like for each Edit Hub feature. Everything here is read from the code
 (`server/scan.js`, `live.js`, `jobs.js`, `layers.js`, `transcript.js`, `scenes.js`, `ui/review/scenes.js`).
 `examples/hello-film` follows all of it and is the quickest way to see it working; `templates/new-film` is the starter
 Claude copies for a new film.
 
 | Feature | Needs |
 |---|---|
-| Listed on the Projects page | a folder inside a watched folder that has a video, or code VideoHub can play/render (§1) |
+| Listed on the Projects page | a folder inside a watched folder that has a video, or code Edit Hub can play/render (§1) |
 | Live preview (no render), notes on live frames | a page with `window.renderOut(t)` + `window.READY` (§2) |
 | Notes on a rendered video, compare versions | any MP4 in the project (§3) |
-| Render queue, full renders | a `render.js` / `render.mjs` / `render.py` VideoHub can run (§4), or `mode:"command"` |
+| Render queue, full renders | a `render.js` / `render.mjs` / `render.py` Edit Hub can run (§4), or `mode:"command"` |
 | Partial re-render of only the fixed chunks | a *chunked* render script ("family A", §4.2) |
 | Sound in renders | `audio/mix.wav` (or `render.mux`, §4.4) |
 | Scene lane on the timeline | `window.VH_SCENES` or `shots.json` (§5.1) |
@@ -20,10 +20,10 @@ Claude copies for a new film.
 
 ## 1. What makes a folder a project
 
-VideoHub scans the folders listed in Settings → Folders ("roots"). A root has a type:
+Edit Hub scans the folders listed in Settings → Folders ("roots"). A root has a type:
 
 - **container** — every sub-folder is a project (the default films folder, `<workspace>\films`, is one; the
-  workspace is chosen in setup, default `Documents\VideoHub`).
+  workspace is chosen in setup, default `Documents\EditHub`).
   Sub-folders named in `config.skipFolders` (default `tools, fonts, test, render, videos, thumbnails, assets`) and
   folders starting with `_` or `.` are skipped, unless they have their own `render.js`.
 - **project** — the folder itself is one project.
@@ -34,7 +34,7 @@ yet — when it (or a folder one level down) has `render.js` / `render.mjs` / `r
 a `.snipp` file / `STATE.md`, or a `.videohub/notes.json`. Empty folders are not listed. A folder with `make.mjs`,
 `scenes/` and `engine/index.html` is a *studio* (one engine, many scenes): each `scenes/<name>/scene.js` is a project.
 
-VideoHub keeps its own files for a project in `<project>/.videohub/`: `notes.json` (+ `notes/` pictures),
+Edit Hub keeps its own files for a project in `<project>/.videohub/`: `notes.json` (+ `notes/` pictures),
 `versions.json`, `project.json`, `scenes.json`, `autoscan.json`. They travel with the project folder.
 
 ### `.videohub/project.json`
@@ -51,7 +51,7 @@ Optional; Claude writes it with `hub_project({set:{…}})`. Keys:
 ```
 
 `status` is one of `in-progress`, `review`, `revision`, `approved`, `published`, `archived`, `done` (without one,
-VideoHub guesses: no final → in-progress; a final older than a week → done; else review). Only an explicit
+Edit Hub guesses: no final → in-progress; a final older than a week → done; else review). Only an explicit
 `approved` / `published` / `archived` / `done` lets the Disk page offer the film's current chunks for cleanup.
 
 ## 2. Live preview contract
@@ -68,7 +68,7 @@ The live preview plays the film from its page in an iframe — no MP4 — and re
 
 `renderOut` is found in the page itself, in a `<script src>` next to it, or in any `.js`/`.mjs` under `src/`.
 
-**How VideoHub finds the rest** (first match wins):
+**How Edit Hub finds the rest** (first match wins):
 
 | | Source |
 |---|---|
@@ -109,7 +109,7 @@ node render.js <workers>          (render.mjs the same; render.py is listed but 
 with these environment variables: `DUR` (from `project.json` `render.env`, else the manifest, else worked out from
 existing chunks), `WK` (= workers), `ONLY` (partial renders), `PREVIEW=1` (preview mode), `FPS` (if the user picked
 one), `VIDEOHUB_ENCODER` (`auto | nvenc | amf | qsv | x264`: Settings → Render speed, or the render dialog; a script may
-ignore it), `VIDEOHUB_JOB` (the job id) and `VIDEOHUB_DIR` (the VideoHub folder — e.g. to load its `puppeteer-core`).
+ignore it), `VIDEOHUB_JOB` (the job id) and `VIDEOHUB_DIR` (the Edit Hub folder — e.g. to load its `puppeteer-core`).
 Any other `render.env` keys are passed too. Progress is read from stdout lines like `12/40 chunks to render` and
 `[w0] chunk 3 ok — 5 done` (also `chunk 3 ok  5/40  85s` and `w1] 120/600`).
 
@@ -145,7 +145,7 @@ Saved as `<name>_preview_vN.mp4`.
 ### 4.4 Sound (mux)
 After joining, the queue lays the sound under the picture, in this order:
 1. `project.json` `render.mux` — your ffmpeg arguments with `{video}` and `{out}` (runs in the project folder);
-2. the mix VideoHub rebuilt itself (sound levels or clips added on the review timeline, see §5.3);
+2. the mix Edit Hub rebuilt itself (sound levels or clips added on the review timeline, see §5.3);
 3. the previous final's audio track, copied as is (only from a film about as long as the new picture);
 4. the film's own audio file — the same one the live preview plays (`audio/mix.wav` …) — for a first render;
 5. otherwise the result is silent.
@@ -183,12 +183,12 @@ audio/st_sfx.wav, stems/sfx.wav`; and every other `stems/*.wav`. Cue marks: `dat
 `audio/cues.json` `{cues: [{t, name, gain}]}`. With music + effects stems next to a WAV mix, "Apply to film" rebuilds
 the mix (the original is kept as `<mix>.vhorig.wav`).
 
-### 5.4 Edits the user makes in VideoHub (`tweaks.json`)
-The film's `tweaks.json` holds what the user changed in VideoHub without code: `sound` (levels, "Remove music",
+### 5.4 Edits the user makes in Edit Hub (`tweaks.json`)
+The film's `tweaks.json` holds what the user changed in Edit Hub without code: `sound` (levels, "Remove music",
 ducking), `audio.clips` (sounds added on the timeline; files copied into `vhaudio/`), and — for engines with the hooks
 in `engine-hooks/` — `shots`/`cuts` (scene editor: `window.VH_EDIT`), `items2d` / `actors2d` (2D layers: `window.VH2D`,
 pictures in `vh2d/`). A page that wants these edits in its renders must apply them itself (the hooks show how);
-sound edits are applied by VideoHub when it builds the mix. Never delete or overwrite these keys when editing the film.
+sound edits are applied by Edit Hub when it builds the mix. Never delete or overwrite these keys when editing the film.
 
 ### 5.5 The timeline (`timeline.json` + `timeline.js`, multi-track films)
 A film on the timeline keeps where every clip sits in `timeline.json`; its code only says what clips look like

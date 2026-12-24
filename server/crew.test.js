@@ -95,7 +95,7 @@ test('shared agents: copied into every crew, the crew\x27s own wins, an edit rea
 
 test("an agent's memory: read MEMORY.md first, save corrections, refuse odd names", () => {
   assert.deepEqual(crew.memoryOf({ id: 'editor' }).files, []);
-  crew.saveMemory({ id: 'editor', text: '- Wassim wants 48 kHz exports\n' });
+  crew.saveMemory({ id: 'editor', text: '- Sam wants 48 kHz exports\n' });
   const m = crew.memoryOf({ id: 'editor' });
   assert.equal(m.files[0].name, 'MEMORY.md'); assert.match(m.files[0].text, /48 kHz/);
   assert.throws(() => crew.memoryOf({ id: '../x' }), /bad agent name/);

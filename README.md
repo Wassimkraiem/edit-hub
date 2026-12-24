@@ -1,14 +1,19 @@
 # Edit Hub
 
 **Give Claude a raw recording, say which style you want, fix the cut by hand, get a finished video.**
-Edit Hub is a local app for editing videos with [Claude Code](https://claude.com/claude-code) (or OpenCode). Claude does
-the cutting, captions, animations and sound; you review everything on a timeline and change what you like. Your videos
-stay on your computer.
+Edit Hub is a web page that Claude opens for you, made for [Claude Code](https://claude.com/claude-code). Claude does the
+cutting, captions, animations and sound; you review everything on a timeline and change what you like. It runs on your own
+computer and your videos stay there.
 
 ![The Edit page: preview, timeline with picture, voice, music and effects, and sound levels](docs/screenshots/edit-page.png)
 
 > Windows 10/11 is the main platform. **macOS and Linux are new and not yet tested on real machines**: please open an
 > issue with anything that breaks.
+
+## How it works
+There is no app to open. You talk to Claude; when there is something to look at, Claude starts Edit Hub and opens its page in
+Claude's own browser, next to the chat. Your cuts and notes on that page go straight back to Claude. When you stop using it,
+it switches itself off.
 
 ## What it does
 - **Cuts your recording.** Claude writes down what you say, keeps the best take of each line and removes mistakes and long
@@ -38,8 +43,9 @@ stay on your computer.
 All are vertical (9:16). Details: [styles](styles/README.md). You can also describe your own look instead.
 
 ## Install
-You need [Claude Code](https://claude.com/claude-code) with a paid Claude plan (or OpenCode), Node.js 22 or newer, ffmpeg, and
-Chrome or Edge. The styles and automatic captions also need Python 3.10 or newer.
+You need [Claude Code](https://claude.com/claude-code) with a paid Claude plan, Node.js 22 or newer, ffmpeg, and
+Chrome or Edge (it draws the finished video). The easiest place is the Code tab of the Claude desktop app, because it has the
+browser built in. The styles and automatic captions also need Python 3.10 or newer.
 
 **1. Install the tools**
 
@@ -61,13 +67,10 @@ Linux: Node 22+, ffmpeg, Python and a native Chrome or Chromium (not Snap or Fla
 
 **2. Get Edit Hub.** Click **Code → Download ZIP** on this page and unpack it in a folder you will keep, or `git clone` it.
 
-**3. Set it up.** Open that folder in Claude Code and say **"install this"**. Or run it yourself: double-click `SETUP.cmd` on
-Windows, or run `bash setup.sh` on macOS and Linux. Setup asks a few questions, connects Edit Hub to Claude Code and can add
-an **EditHub** shortcut to your Desktop.
+**3. Set it up.** Open that folder in Claude Code and say **"install this"**. Claude asks a few questions and connects Edit Hub
+to itself. You can also run setup yourself: double-click `SETUP.cmd` on Windows, or run `bash setup.sh` on macOS and Linux.
 
-**4. Start a new Claude Code chat**, so it sees the new tools.
-
-If macOS blocks `EditHub.command` the first time, allow it in System Settings → Privacy & Security → Open Anyway.
+**4. Start a new Claude Code chat** and say **"open Edit Hub"**. The new chat is needed: the tools load when a chat starts.
 
 ## Your first video
 Say this in Claude Code, with the path of your own recording:
@@ -81,9 +84,22 @@ Say this in Claude Code, with the path of your own recording:
 3. **Review.** Play it, change clips by hand, leave notes, press **Send to Claude**. Repeat until it is right.
 4. **Render.** Press **Render**. The finished video is in `Documents/EditHub/outputs`, unless you chose another folder.
 
-To look around without a recording, open the example film that setup offers to add.
+To look around without a recording, say "open the example film in Edit Hub" (setup offers to add it).
+
+## Things to say to Claude
+
+| You want | Say |
+|---|---|
+| See your films | "open Edit Hub" |
+| Start an edit | "edit this clip in Mum2Mum glass style:" and the path of the recording |
+| A video with no recording | "make a 30-second explainer about …" |
+| Go back to an edit, also from another chat or account | "continue my edit" and the name of the film |
+| Let it finish alone | "do everything" |
 
 ## If something goes wrong
+- **The page says the server is off:** it switches off after 2 minutes without a page or a render. Say "open Edit Hub".
+- **Claude gives you a link instead of opening the page:** your Claude Code has no built-in browser (the terminal, for example).
+  Open the link in any browser on the same computer; it works the same.
 - **Claude does not see the `hub_*` tools:** start a new chat. `claude mcp list` should show `edithub`; if not, run setup again.
 - **"This folder is not a project":** keep the video's folder in `Documents/EditHub/films`, or add its folder in Settings.
 - **Renders fail at once:** ffmpeg, Chrome or Edge is missing. Settings shows what was found.
@@ -100,6 +116,9 @@ Download the new version into a separate folder. Films, notes and settings are k
 | macOS, Linux | `bash update.sh --target /path/to/installed/folder` | `bash uninstall.sh` |
 
 Add `--dry-run` to a `.sh` command to see what it would do first.
+
+**Coming from a version with a Desktop shortcut?** That version is gone. In the old one, turn off Settings → "Start Edit Hub at
+login" before you update, then delete the EditHub shortcut and any `open.cmd` or `open.sh` left in the folder.
 
 ## Privacy and security
 Edit Hub runs on your computer and answers only on `127.0.0.1:7790`. Never open that port to the internet: Edit Hub can run
