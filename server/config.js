@@ -1,7 +1,7 @@
 // Machine-local settings in data/config.json. Created on first run (or by setup: scripts/init-config.mjs), so the same
 // code works on any PC. Every folder VideoHub writes to has a default inside one workspace folder (baseDir: films,
-// outputs, sounds, thumbnails, archive; Documents\VideoHub unless setup chose another) and can be changed in Settings
-// or in data/config.json. See docs/MIGRATING.md for older installs.
+// outputs, sounds, archive; Documents\VideoHub unless setup chose another) and can be changed in Settings
+// or in data/config.json.
 import { FILE as APP_FILE, PORT } from './identity.js';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -56,22 +56,12 @@ export function discoverRoots() {
   return roots;
 }
 
-export function defaultThumbstudioDirs(base = baseDir()) {
-  return {
-    globalDir: path.join(base, 'thumbnails'),
-    templatesDir: path.join(base, 'thumbnail-templates'),
-    styleRefsDir: path.join(base, 'thumbnail-styles'),
-  };
-}
-
 // the workspace's sub-folders (setup creates them and a README.txt that says what each is for)
-export const WORKSPACE_FOLDERS = { films: 'films', outputs: 'outputs', sounds: 'sounds', thumbnails: 'thumbnails', archive: 'archive' };
+export const WORKSPACE_FOLDERS = { films: 'films', outputs: 'outputs', sounds: 'sounds', archive: 'archive' };
 // every key but the roots (roots are found once, on the very first run)
 export const DEFAULTS = (base = baseDir()) => ({
   port: PORT,
   agentName: 'Claude',
-  // local addition: the crew (Director + agents). Off: review buttons wake the Claude conversation editing the film (server/events.js)
-  crew: false,
   outputsDir: path.join(base, 'outputs'),
   soundLibDir: path.join(base, 'sounds'),
   archiveDir: path.join(base, 'archive'),
@@ -82,7 +72,6 @@ export const DEFAULTS = (base = baseDir()) => ({
   snapsMaxAgeDays: 14,
   tempMaxAgeDays: 14,
   bloatWarnRatio: 3,
-  thumbstudio: defaultThumbstudioDirs(base),
   // render.encoder: auto | nvenc | amf | qsv | x264, passed to render scripts as VIDEOHUB_ENCODER (server/encoders.js)
   render: { encoder: 'auto' },
 });
@@ -109,17 +98,15 @@ export function config() {
 }
 // the shapes every route relies on (a "roots" that is not a list used to break every request until config.json was fixed by hand)
 function normalise(c, port) {
-  c.crew = c.crew === true;
   c.agentName = typeof c.agentName === 'string' && c.agentName.trim() ? c.agentName.trim().slice(0, 40) : 'Claude';
   c.roots = (Array.isArray(c.roots) ? c.roots : []).filter(r => r && typeof r.path === 'string' && r.path)
     .map(r => ({ ...r, type: ['container', 'project', 'media'].includes(r.type) ? r.type : 'container', enabled: r.enabled !== false }));
-  c.thumbstudio = { ...defaultThumbstudioDirs(), ...(c.thumbstudio && typeof c.thumbstudio === 'object' && !Array.isArray(c.thumbstudio) ? c.thumbstudio : {}) };
   c.port = /^\d{1,5}$/.test(String(c.port)) && +c.port > 0 && +c.port < 65536 ? +c.port : port;
   const r = c.render && typeof c.render === 'object' && !Array.isArray(c.render) ? c.render : {};
   c.render = { ...r, encoder: ENCODERS.includes(r.encoder) ? r.encoder : 'auto' };
   return c;
 }
-// the Python the hub runs: the one chosen for the voice input, else the system's (a Mac has only `python3`)
+// the Python the hub runs: config.voice.python if set, else the system's (a Mac has only `python3`)
 export const python = () => config().voice?.python || process.env.VIDEOHUB_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 export function saveConfig(patch) {
   const prev = config(); if (!patch || typeof patch !== 'object' || Array.isArray(patch)) patch = {};

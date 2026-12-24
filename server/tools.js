@@ -47,37 +47,6 @@ async function resolve(projectArg) {
 const FAM = { A: 'chunked (partial re-renders available)', B: 'worker parts', C: 'segments', studio: '3D studio scene', otomasyon: 'text-to-video pipeline', snipp: 'Snipp', media: 'video folder', code: 'code (no chunked render script)', other: 'other' };
 const isOpen = n => isOpenNote({ status: noteStatus(n.status) });
 
-// a thumbnail by project + id, or by its id alone (then the hub searches every project)
-async function thumbLoc(a) {
-  if (!a.id) throw new Error('id is required (the thumbnail id, e.g. 20261104-k3f9)');
-  if (a.project && a.project !== '_') {
-    const p = await resolve(a.project);
-    const list = await call('GET', '/api/thumbstudio/list?project=' + encodeURIComponent(p.id));
-    const t = (list || []).find(x => x.id === a.id);
-    if (!t) throw new Error(`Project "${p.title}" has no thumbnail ${a.id}.`);
-    return { pid: p.id, dir: t.dir };
-  }
-  const t = await call('GET', '/api/thumbstudio/find/' + encodeURIComponent(a.id));
-  return { pid: t.pid, dir: t.dir };
-}
-
-// brand posts: a crew by id (its folder name) or absolute folder; default the active crew
-const CREW = z.string().optional().describe('Crew id (its folder name) or absolute crew folder. Default: the active crew.');
-const POST_RULE = 'Now STOP, do not render. Tell the user (in their language) to look at it in Edit Hub and leave notes; render with hub_post_render only when the user asks.';
-async function crewOf(arg) {
-  const list = await call('GET', '/api/crews'), want = String(arg || '').toLowerCase().replace(/[\\/]+$/, '');
-  const c = arg ? list.find(x => x.dir.toLowerCase() === want || path.basename(x.dir).toLowerCase() === want) : list.find(x => x.active);
-  if (!c) throw new Error(arg ? `No crew "${arg}". Crews: ${list.map(x => path.basename(x.dir)).join(', ')}` : 'No active crew.');
-  return { dir: c.dir, id: path.basename(c.dir) };
-}
-// notes belong to a post folder or to a style of a crew
-async function targetOf(a) {
-  if (a.post) return { query: { post: a.post }, body: { post: a.post }, label: `post ${a.post}` };
-  if (!a.style) throw new Error('Give post (a post folder) or style.');
-  const c = await crewOf(a.crew);
-  return { query: { dir: c.dir, style: a.style }, body: { dir: c.dir, style: a.style }, label: `style "${a.style}" of crew "${c.id}"` };
-}
-
 export const TOOLS = {
   hub_live: {
     description: 'Open the film in Edit Hub\'s live preview WITHOUT RENDERING: it plays straight from its code, the user watches and leaves notes, and the preview reloads itself when the code changes. Call this as soon as a new film (or a big change) plays, BEFORE any render; then stop and wait for the user\'s notes. Render only when the user asks. If the page lacks window.renderOut(t) + window.READY, it says why.',
@@ -93,7 +62,7 @@ export const TOOLS = {
       return [
         `Live preview ready: "${p.title}" · ${li.page} · ${li.fps} fps · ${TC(li.dur)} (length from: ${li.durFrom}) · sound: ${li.audioName || 'none'}`,
         shown,
-        'Now STOP, do not render. Tell the user (in their language): watch it in Edit Hub, leave notes on the frames, then press "Send to agent" and paste the message here. Get the notes with hub_notes, fix the code (the preview reloads itself), mark each with hub_note_update. Render with hub_render only when the user asks for a render.',
+        'Now STOP, do not render. Tell the user (in their language): watch it in Edit Hub, leave notes on the frames, then press "Send to Claude". Wait for it with hub_wait in the background. Get the notes with hub_notes, fix the code (the preview reloads itself), mark each with hub_note_update. Render with hub_render only when the user asks for a render.',
         li.durFrom === 'default' ? 'The film length is unknown (60 s assumed): save it with hub_project({set:{render:{env:{DUR:"…"}}}}).' : '',
       ].filter(Boolean).join('\n');
     },
@@ -164,19 +133,6 @@ export const TOOLS = {
       }
     },
   },
-  hub_storyboard: {
-    description: 'Optional storyboard, only when the user asks for one (the normal order is cut, then the edit on the timeline): after you wrote <film>/storyboard.json (beats on his words, each with stills and a motion page; format in the edithub skill), this checks it and gives the page to open in the browser pane. The user marks beats Good or Change with a note and sends the notes or approves; hub_wait brings that back.',
-    schema: { project: z.string().optional().describe('Project folder, name or id. Default: the working folder.') },
-    run: async a => {
-      const p = await resolve(a.project), sb = await call('GET', `/api/project/${p.id}/storyboard`);
-      if (sb.none) return `"${p.title}" has no storyboard.json yet. Write it first, then call hub_storyboard again.`;
-      const ch = (sb.beats || []).filter(b => b.review === 'change' || b.note);
-      return [`Storyboard of "${p.title}": ${sb.status || 'review'} · ${(sb.beats || []).length} beats${sb.audio ? '' : ' · no audio (set "audio" to the cut voice)'}${(sb.words || []).length ? '' : ' · no word timings (set "words")'}`,
-        ch.length ? 'Beats to change:\n' + ch.map(b => `- ${b.n}: ${b.note || '(marked Change)'}`).join('\n') : '',
-        `Open in the browser pane: ${BASE}/#/storyboard/${p.id}`,
-        sb.status === 'approved' ? 'Approved: build the film from these beats.' : 'Now run hub_wait in the background and STOP: the user reviews the beats there.'].filter(Boolean).join('\n');
-    },
-  },
   hub_resume: {
     description: 'Pick up an edit in a new conversation (another account, a fresh chat) without re-reading the old one: where the film stands (cut, timeline, notes, reviews not handled yet) and the film\'s RESUME.md. Call it first when the user says "continue the edit" or names a film you do not know yet.',
     schema: { project: z.string().optional().describe('Project folder, name or id. Default: the working folder.') },
@@ -207,7 +163,7 @@ export const TOOLS = {
         films ? `New films go in: ${films}\\<film-name>  (one folder per film; copy templates\\new-film from the Edit Hub folder)` : 'No films folder is set: ask the user to add one in Edit Hub > Settings > Folders.',
         `Edit Hub's address: ${BASE}  (to show it, open it in your browser pane; no browser tool: give the user the link)`,
         `Finished renders are collected in: ${c.outputsDir}  (Edit Hub links every render there by day; do not write there)`,
-        `Sounds: ${c.soundLibDir}  ·  Thumbnails: ${c.thumbstudio?.globalDir}  ·  Archive: ${c.archiveDir}`,
+        `Sounds: ${c.soundLibDir}  ·  Archive: ${c.archiveDir}`,
         roots.length > 1 ? 'Other watched folders: ' + roots.filter(r => r.path !== films).map(r => `${r.path} (${r.type})`).join(', ') : '',
         'Keep each film self-contained in its own folder (code, audio, render/); never put one film\'s files into another film\'s folder.',
       ].filter(Boolean).join('\n');
@@ -311,7 +267,7 @@ export const TOOLS = {
       if (j.ramNote && j.state !== 'done') parts.push(j.ramNote);
       if (j.error) parts.push('Error: ' + j.error);
       if (j.log) parts.push('Log: ' + j.log);
-      if (j.state === 'done') parts.push('The user checks the new version in Edit Hub with "Watch only the changes"; do not re-review the whole film.');
+      if (j.state === 'done') parts.push('The user checks the new version in Edit Hub; do not re-review the whole film.');
       if (j.state === 'done' && j.outputPath) parts.push(`Full path: ${j.outputPath}${j.copiedTo ? ` (copy: ${j.copiedTo})` : ''}${j.linkedTo ? `\nIn the outputs folder: ${j.linkedTo}` : ''}\nIt is listed in Edit Hub > Renders > "Recent renders" (▶ Watch / 📂 Show in folder); no need to show the video in the chat, the path is enough.`);
       return parts.join('\n');
     },
@@ -333,188 +289,7 @@ export const TOOLS = {
     },
   },
 
-  hub_thumbs: {
-    description: 'List the thumbnails of a project or of the shared area: id, title, status, number of variants and folder.',
-    schema: {
-      project: z.string().optional().describe('Project folder, name or id. Empty: every thumbnail (projects + shared).'),
-    },
-    run: async a => {
-      let pId = null;
-      if (a.project && a.project !== '_') {
-        const p = await resolve(a.project);
-        pId = p.id;
-      } else if (a.project === '_') {
-        pId = '_';
-      }
-      const list = await call('GET', '/api/thumbstudio/list' + (pId ? '?project=' + encodeURIComponent(pId) : ''));
-      if (!list || !list.length) return 'No thumbnails found.';
-      const lines = [`${list.length} thumbnail${list.length === 1 ? '' : 's'}:`, ''];
-      for (const t of list) {
-        lines.push(`- [${t.id}] "${t.title}" (${t.format}) · Status: ${t.status} · Variants: ${t.variantCount || 0} · Project: ${t.projectName || 'Shared'}\n  Folder: ${t.dir}`);
-      }
-      return lines.join('\n');
-    },
-  },
 
-  hub_thumb_brief: {
-    description: 'The thumbnail brief for the agent in one text: goal, camera, light, style, the layers in words, an English prompt draft, references (role and full paths), the paths of layout.png / sketch.png / depth.png and open variant notes. Includes what to do.',
-    schema: {
-      project: z.string().optional().describe('Project folder, name or id. For a shared thumbnail "_" or leave empty.'),
-      id: z.string().describe('Thumbnail id (e.g. 20261104-k3f9)'),
-    },
-    run: async a => {
-      const { pid: pId } = await thumbLoc(a);
-      const brief = await call('GET', `/api/thumbstudio/${pId}/${a.id}`);
-      const folder = (await thumbLoc(a)).dir;
 
-      const layoutPath = path.join(folder, 'layout.png');
-      const sketchPath = path.join(folder, 'sketch.png');
-      const depthPath = path.join(folder, 'depth.png');
-      const hasLayout = fs.existsSync(layoutPath);
-      const hasSketch = fs.existsSync(sketchPath);
 
-      // open notes on the variants
-      const openNotes = [];
-      for (const v of brief.variants || []) {
-        for (const n of v.notes || []) {
-          if (noteStatus(n.status) === 'open') openNotes.push({ vid: v.id, ...n });
-        }
-      }
-
-      const { generatePrompt } = await import('./thumbstudio/prompt.js');
-      const gp = generatePrompt(brief), prompt = gp.prompt, summary = gp.summary || gp.summaryTr;
-      const mark = f => fs.existsSync(f) ? '✓ (exists)' : '✗ (not exported yet)';
-
-      const parts = [
-        `=== VIDEOHUB THUMBNAIL BRIEF: "${brief.title || 'Untitled'}" (${brief.format || '16:9'}) ===`,
-        `Id: ${brief.id}`,
-        `Folder: ${folder}`,
-        '',
-        summary,
-        '',
-        '--- Pictures ---',
-        `- layout.png: ${layoutPath} ${mark(layoutPath)}`,
-        `- sketch.png: ${sketchPath} ${mark(sketchPath)}`,
-        `- depth.png: ${depthPath} ${mark(depthPath)}`,
-      ];
-
-      if (openNotes.length > 0) {
-        parts.push('\n--- Open variant notes (fix requests) ---');
-        for (const n of openNotes) {
-          const loc = n.x !== undefined ? (n.y < 0.38 ? 'top' : n.y > 0.62 ? 'bottom' : 'middle') + ' ' + (n.x < 0.38 ? 'left' : n.x > 0.62 ? 'right' : 'centre') : '';
-          parts.push(`- Variant ${n.vid} [note #${n.id}]: "${n.text}" (${loc})`);
-        }
-      }
-
-      const refs = (brief.refs || []).filter(r => r.file);
-      if (refs.length) {
-        parts.push('\n--- Reference files (full paths) ---');
-        for (const r of refs) parts.push(`- [${r.role}] ${path.join(folder, r.file)}${r.note ? ' — ' + r.note : ''}`);
-      }
-      if ((brief.variants || []).length) {
-        parts.push('\n--- Variants ---');
-        for (const v of brief.variants) parts.push(`- ${v.id}${v.id === brief.chosen ? ' (CHOSEN)' : ''}: ${path.join(folder, v.file)} · ${v.by}${v.parent ? ' · fix of ' + v.parent : ''}`);
-      }
-      parts.push('\n--- English image prompt draft ---');
-      parts.push(prompt);
-
-      parts.push('\n--- What to do ---');
-      if (!hasLayout) {
-        parts.push('NOTE: layout.png has not been exported yet. Ask the user to press "💬 Send to agent" (or Ctrl+S) in Edit Hub\'s editor; do not generate anything until then.');
-      } else {
-        parts.push('1. Open `sketch.png` and `layout.png` with Read and study the composition.' + (hasSketch ? '' : ' (sketch.png is missing: use layout.png.)'));
-        if (openNotes.length > 0) {
-          parts.push(`2. There are open variant notes: take variant ${openNotes[0].vid} as the reference together with layout.png and change only what the notes ask for.`);
-        } else {
-          parts.push('2. Generate the image with whatever image tool you have; the first reference image must be ' + layoutPath + '.');
-        }
-        parts.push('3. Register the result with `hub_thumb_variant({id:"' + a.id + '", file:"<path of the generated file>"' + (openNotes.length ? ', parent:"' + openNotes[0].vid + '", fixes:[' + openNotes.filter(n => n.vid === openNotes[0].vid).map(n => n.id).join(',') + ']' : '') + '})`.');
-        parts.push('4. Do NOT draw the title text into the image (text policy: overlay; the user adds the text in Edit Hub).');
-      }
-
-      return parts.join('\n');
-    },
-  },
-
-  hub_thumb_variant: {
-    description: 'Register an image made by the agent or another tool as an Edit Hub thumbnail variant. The file is copied into variants/ and shows up in the open editor at once.',
-    schema: {
-      project: z.string().optional().describe('Project folder or id. Shared: "_" or leave empty.'),
-      id: z.string().describe('Thumbnail id'),
-      file: z.string().describe('Full path of the generated image'),
-      prompt: z.string().optional().describe('The English prompt used'),
-      parent: z.string().optional().describe('The variant id this fixes (e.g. v1_2)'),
-      fixes: z.array(z.number()).optional().describe('Ids of the variant notes this answers (e.g. [1, 2])'),
-    },
-    run: async a => {
-      const { pid: pId } = await thumbLoc(a);
-      const res = await call('POST', `/api/thumbstudio/${pId}/${a.id}/variant`, {
-        file: a.file,
-        prompt: a.prompt,
-        parent: a.parent,
-        fixes: a.fixes,
-        by: 'claude',
-      });
-      return `Variant saved: ${res.variant.id} (${res.variant.file})\nIf the editor is open it shows up at once. Tell the user to look at it in Edit Hub → Thumbnail.`;
-    },
-  },
-
-  // ---- brand posts (a post style is a page in the crew folder; contract: templates/post-styles/README.md) ----
-  hub_post_styles: {
-    description: 'List the post styles of a crew (default: the active crew): id, name, formats, slots (text and image slots with max lengths) and carousel pages. Call it before filling a post, so you know the slots.',
-    schema: { crew: CREW },
-    run: async a => {
-      const c = await crewOf(a.crew), list = await call('GET', '/api/posts/styles?dir=' + encodeURIComponent(c.dir));
-      if (!list.length) return `Crew "${c.id}" has no post styles yet (${path.join(c.dir, 'post-styles')}).`;
-      return [`Post styles of crew "${c.id}":`, ...list.map(s => s.error ? `- ${s.id}: BROKEN: ${s.error}` : `- ${s.id} "${s.name}" · ${(s.formats || []).join(', ')} · slots: ${JSON.stringify(s.slots)}${s.pages ? ' · pages: ' + JSON.stringify(s.pages) : ''}${s.desc ? ' · ' + s.desc : ''}  (folder ${s.dir})`)].join('\n');
-    },
-  },
-  hub_post_live: {
-    description: 'Open a post style (or one post in it) in Edit Hub\'s live preview WITHOUT RENDERING: the page plays from the style code and reloads itself when the code changes. Call it as soon as a style is new or changed, BEFORE any render; then stop and wait for the user\'s notes.',
-    schema: { crew: CREW, style: z.string().describe('Style id (folder in post-styles)'), post: z.string().optional().describe('Absolute post folder, to preview its own values'), format: z.enum(['1:1', '4:5', '9:16']).optional(), page: z.string().optional().describe('Carousel page id') },
-    run: async a => {
-      const c = await crewOf(a.crew), q = new URLSearchParams();
-      for (const k of ['post', 'format', 'page']) if (a[k]) q.set(k, a[k]);
-      const shown = await show(`#/posts/${encodeURIComponent(c.id)}/${encodeURIComponent(a.style)}${q.size ? '?' + q : ''}`);
-      return [`Post preview ready: crew "${c.id}" · style "${a.style}"${a.post ? ' · ' + a.post : ''}`, shown, POST_RULE].join('\n');
-    },
-  },
-  hub_post_notes: {
-    description: 'The notes the user left on a post style or a post in Edit Hub (position, page, text). Give `post` (a post folder) or `style` (+ crew). Open notes are marked "claude" (taken).',
-    schema: { crew: CREW, style: z.string().optional(), post: z.string().optional(), status: z.enum(['all', ...NOTE_STATUSES, ...NOTE_STATUS_ALIASES]).optional().describe('open = open + reopened (default)'), take: z.boolean().optional().describe('Mark the returned open notes "claude" (default true)') },
-    run: async a => {
-      const t = await targetOf(a), st = a.status ? (a.status === 'all' ? 'all' : noteStatus(a.status)) : 'open';
-      const notes = (await call('GET', '/api/posts/notes?' + new URLSearchParams(t.query))).map(n => ({ ...n, status: noteStatus(n.status) })).filter(n => st === 'all' || (st === 'open' ? isOpen(n) : n.status === st));
-      if (!notes.length) return `No ${st === 'open' ? 'open ' : ''}notes on ${t.label}.`;
-      if (a.take !== false) for (const n of notes) if (isOpen(n)) await call('PUT', '/api/posts/note', { ...t.body, id: n.id, status: 'claude' });
-      return [`${t.label}: ${notes.length} note${notes.length === 1 ? '' : 's'}:`, ...notes.map(n => `#${n.id} [${n.status === 'reopened' ? 'STILL THERE (the previous fix did not work)' : n.status}]${n.page ? ' page ' + n.page : ''} at ${Math.round(n.x * 100)}% / ${Math.round(n.y * 100)}%: "${n.text}"${n.reply ? ' · your previous reply: ' + n.reply : ''}`), '', 'Fix the style code (the open preview reloads itself), then hub_post_note_update(status:"fixed", reply) for each. Do not render unless the user asks.'].join('\n');
-    },
-  },
-  hub_post_note_update: {
-    description: 'Save a post note\'s status and a short reply (the user sees it in Edit Hub). After fixing: status "fixed" + reply. Give `post` or `style` (+ crew), like hub_post_notes.',
-    schema: { crew: CREW, style: z.string().optional(), post: z.string().optional(), id: z.number(), status: z.enum([...NOTE_STATUSES, ...NOTE_STATUS_ALIASES]).optional(), reply: z.string().optional() },
-    run: async a => { const t = await targetOf(a), n = await call('PUT', '/api/posts/note', { ...t.body, id: a.id, status: a.status ? noteStatus(a.status) : undefined, reply: a.reply }); return `#${n.id} → ${n.status}${n.reply ? ' · ' + n.reply : ''}`; },
-  },
-  hub_post_fill: {
-    description: 'Write the slot values of a post (or several posts). Text is cut to each slot\'s max length (see hub_post_styles), so write it short and in the brand\'s language; carousel keys are "<pageId>.<slotKey>". Image slots take a file name from the post folder. Does not render.',
-    schema: { post: z.string().optional().describe('Absolute post folder'), posts: z.array(z.object({ post: z.string(), values: z.record(z.string(), z.string()) })).optional().describe('Several posts at once, each with its own values'), values: z.record(z.string(), z.string()).optional().describe('Slot values for `post`') },
-    run: async a => {
-      const items = a.posts?.length ? a.posts : a.post ? [{ post: a.post, values: a.values || {} }] : [];
-      if (!items.length) throw new Error('Give post + values, or posts[].');
-      const out = [];
-      for (const it of items) {
-        try { const p = await call('PUT', '/api/posts/values', { post: it.post, values: it.values }); out.push(`${it.post}: ${JSON.stringify(p.values)}`); }
-        catch (e) { throw new Error(`${e.message} (failed on ${it.post}; already written: ${out.length ? out.map(l => l.split(': ')[0]).join(', ') : 'none'})`); }
-      }
-      return [`Filled ${items.length} post${items.length === 1 ? '' : 's'} (text cut to the slot maximum):`, ...out, POST_RULE].join('\n');
-    },
-  },
-  hub_post_render: {
-    description: 'Render posts to PNG (one browser at a time, no tokens). Only when the user asked for a render; preview first with hub_post_live. Takes absolute post folders; returns the files written.',
-    schema: { posts: z.array(z.string()).min(1).describe('Absolute post folders') },
-    run: async a => {
-      const { results } = await call('POST', '/api/posts/render', { dirs: a.posts });
-      return results.map(r => r.error ? `${r.dir}: FAILED: ${r.error}` : `${r.dir}: ${(r.files || []).join(', ') || 'done'}`).join('\n');
-    },
-  },
 };

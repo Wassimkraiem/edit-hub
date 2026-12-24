@@ -203,7 +203,7 @@ export function createNotesPanel(ctx) {
     if (!oldAsked && notes.length) refreshOld(); else drawOld();
   }
   async function send() {
-    // local addition: to the Claude conversation editing this film (or the Director when the crew is on)
+    // local addition: to the Claude conversation editing this film
     const { text } = await api(`/api/project/${ctx.projectId}/prompt`, { method: 'POST', body: {} });
     sendBtn.disabled = true;
     try { toast((await sendToAgent(ctx.projectId, 'notes', text)).line); }

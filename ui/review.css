@@ -88,7 +88,6 @@
 .app.app-editor .nav a[data-nav=projects]::before { content: '🎬'; }
 .app.app-editor .nav a[data-nav=renders]::before { content: '⏳'; }
 .app.app-editor .nav a[data-nav=outputs]::before { content: '🆕'; }
-.app.app-editor .nav a[data-nav=thumbstudio]::before { content: '🖼'; }
 .app.app-editor .nav a[data-nav=disk]::before { content: '💾'; }
 .app.app-editor .nav a[data-nav=settings]::before { content: '⚙'; }
 .app.app-editor .nav a[data-nav=approvals]::before { content: '✔'; }

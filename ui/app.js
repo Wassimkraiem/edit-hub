@@ -1,17 +1,11 @@
 import { trashName, setSystemCapabilities, sameFolder } from './system.js';
-import { agentName, setAgentName, setCrew } from './agent.js';
+import { agentName, setAgentName } from './agent.js';
 // Edit Hub UI: hash router + pages. No build step.
 import { outputsPanel, outputActions } from './outputs-panel.js';
 import { activeRenders, elapsedSeconds, timeText, remainingText } from './render-status.js';
-import { thumbnailStudioPage } from './thumbstudio/page.js';
-import { crewPage } from './crew-page.js';   // local addition: the Crew page
-import { scriptsPage } from './scripts-page.js';   // local addition: the Scripts page
-import { welcomePage } from './welcome.js';   // the first-run steps
-import { postsPage } from './posts-page.js';   // brand posts
 import { editorPage } from './editor-page.js';       // the Edit page: every film is watched, edited by hand and noted there
-import { phonePage, loginPage, approvalsPage } from './phone-page.js';   // local addition: phone access
 import { tabsBar } from './film-tabs.js';   // local addition: open films as tabs
-import { NOTE_STATUS_LABEL, NOTE_KIND_LABEL, PROJECT_STATUS_LABEL, THUMB_STATUS_LABEL } from './values.js';
+import { NOTE_STATUS_LABEL, NOTE_KIND_LABEL, PROJECT_STATUS_LABEL } from './values.js';
 
 // ---------- tiny helpers
 export const $ = (s, el = document) => el.querySelector(s);
@@ -129,20 +123,6 @@ export function onHubEvent(type, fn) {
   if (!hubSubs[type]) { hubSubs[type] = new Set(); es.addEventListener(type, e => { let d = null; try { d = JSON.parse(e.data); } catch { } for (const f of hubSubs[type]) f(d); }); }
   hubSubs[type].add(fn); return () => hubSubs[type].delete(fn);
 }
-// a running Director conversation (chat or terminal) can be stopped from every page, not only from the Crew page
-const conv = { chat: false, term: false };
-function drawConvBusy() {
-  const box = $('#convBusy'), on = conv.chat || conv.term;
-  box.hidden = !on; if (!on) return;
-  box.replaceChildren(h('span', {}, !conv.chat ? 'The Director terminal is running' : conv.agents ? `${conv.agents} crew agent${conv.agents > 1 ? 's' : ''} working` : 'The Director is working'),
-    h('button', { type: 'button', onclick: async () => {
-      if (!confirm('Stop the Director? Anything it is doing stops too.')) return;
-      try { await Promise.all([conv.chat && api('/api/director/stop', { method: 'POST' }), conv.term && api('/api/term/stop', { method: 'POST' })]); conv.chat = conv.term = false; drawConvBusy(); } catch (e) { toast(e.message, true); }
-    } }, 'Stop'));
-}
-onHubEvent('director', ev => { const k = ev?.kind; if (ev && 'busy' in ev) conv.chat = ev.busy; else if (k === 'user') conv.chat = true; else if (['exit', 'new', 'opened'].includes(k)) conv.chat = false; else return; conv.agents = ev.agents || 0; drawConvBusy(); });
-onHubEvent('term', ev => { const k = ev?.kind; if (k === 'start') conv.term = true; else if (k === 'exit') conv.term = false; else return; drawConvBusy(); });
-Promise.all([api('/api/director').then(s => { conv.chat = !!(s.busy ?? s.working); conv.agents = s.agents || 0; }, () => { }), api('/api/term').then(s => { conv.term = !!s.alive; }, () => { })]).then(drawConvBusy);
 function updateLive() {
   const g = rendersCache?.guard, n = activeRenders(rendersCache).filter(r => r.state !== 'queued').length;
   const c = $('#renderCount'); c.hidden = !n; c.textContent = n;
@@ -154,38 +134,24 @@ function updateLive() {
 }
 
 // ---------- router
-const pages = { welcome: welcomePage, outputs: outputsPage, projects: projectsPage, p: projectPage, review: (page, id, file) => void location.replace(`#/editor/${id}${file && file !== '~live' ? '/' + encodeURIComponent(file.split('?')[0]) : ''}`), renders: rendersPage, disk: diskPage, settings: settingsPage, thumbstudio: thumbnailStudioPage, posts: postsPage, roughcut: async (page, id) => void location.replace(`#/editor/${id}${(await api(`/api/project/${id}/timeline`).catch(() => ({ none: true }))).none ? '/~cut' : ''}`), editor: editorPage, storyboard: (page, id) => { page.append(h('iframe', { src: `/sb/storyboard.html?p=${encodeURIComponent(id)}`, title: 'Storyboard', style: { width: '100%', height: 'calc(100vh - 70px)', border: '0', display: 'block' } })); }, skills: skillsPage, crew: crewPage, scripts: scriptsPage, phone: phonePage, approvals: approvalsPage };
-// the menu is Edit and Settings; More shows the rest (on a phone: as a sheet above the tab bar, phone.css)
-for (const k of ['projects', 'approvals', 'settings']) document.querySelector(`[data-nav="${k}"]`)?.classList.add('tab');
+const pages = { outputs: outputsPage, projects: projectsPage, p: projectPage, review: (page, id, file) => void location.replace(`#/editor/${id}${file && file !== '~live' ? '/' + encodeURIComponent(file.split('?')[0]) : ''}`), renders: rendersPage, disk: diskPage, settings: settingsPage, roughcut: async (page, id) => void location.replace(`#/editor/${id}${(await api(`/api/project/${id}/timeline`).catch(() => ({ none: true }))).none ? '/~cut' : ''}`), editor: editorPage };
+// the menu is Edit and Settings; More shows the rest (in a narrow window: as a sheet above the tab bar, phone.css)
+for (const k of ['projects', 'settings']) document.querySelector(`[data-nav="${k}"]`)?.classList.add('tab');
 document.querySelector('.nav')?.append(h('span', { class: 'nav-break', 'aria-hidden': 'true' }));
 document.querySelector('.nav-more')?.addEventListener('click', e => { e.preventDefault(); e.currentTarget.setAttribute('aria-expanded', String(document.querySelector('.side').classList.toggle('open'))); });
 window.addEventListener('hashchange', () => { document.querySelector('.side')?.classList.remove('open'); document.querySelector('.nav-more')?.setAttribute('aria-expanded', 'false'); });
-// on a phone (Edit Hub's Tailscale address): sign in first; an invited person sees only their films and approvals
-const me = api('/api/remote/me').catch(() => ({ remote: false }));
-me.then(m => {
-  if (!m.remote) return;
-  if (!m.person) { es.close(); clearTimeout(downTimer); downBar.hidden = true; }   // the live updates need a sign-in: not "server off"
-  const guest = m.person && !m.person.owner, approver = m.person?.owner || Object.values(m.person?.roles || {}).some(r => r !== 'reviewer');
-  document.querySelectorAll('[data-nav]').forEach(a => { a.hidden = !m.person || a.dataset.nav === 'phone' || (guest && !['projects', 'renders', 'approvals'].includes(a.dataset.nav)) || (a.dataset.nav === 'approvals' && !approver); });
-  if (m.person) document.querySelector('.nav')?.append(h('a', { href: '#/', onclick: async e => { e.preventDefault(); await api('/api/remote/logout', { method: 'POST' }).catch(() => { }); location.reload(); } }, 'Sign out ' + m.person.name));
-});
-// local addition: the Skills tab (the hub's /skills.html: your own generator if set, else a plain list)
-function skillsPage(page) { page.style.cssText = 'padding:0;max-width:none'; page.append(h('iframe', { src: '/skills.html', title: 'Skills', style: { width: '100%', height: '100vh', border: '0', display: 'block' } })); }
 let cleanup = null;
 async function render() {
   await agentReady;
-  const m = await me;
-  let [name = 'projects', ...args] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
-  if (m.remote && !m.person) { name = 'login'; args = []; }
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (['p', 'editor', 'storyboard'].includes(name) ? 'projects' : name)));
+  const [name = 'projects', ...args] = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean);
+  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('on', a.dataset.nav === (['p', 'editor'].includes(name) ? 'projects' : name)));
   if (cleanup) { try { cleanup(); } catch { } cleanup = null; }
   const main = $('#main'); main.innerHTML = '';
   const page = h('div', { class: 'page' }); main.append(tabsBar(name, args), page);
-  try { cleanup = await (name === 'login' ? loginPage : pages[name] || projectsPage)(page, ...args.map(decodeURIComponent)) || null; }
+  try { cleanup = await (pages[name] || projectsPage)(page, ...args.map(decodeURIComponent)) || null; }
   catch (e) { page.append(h('div', { class: 'empty' }, 'Error: ' + e.message)); }
 }
-// first run: a new install opens the welcome steps (requirements, style, brand, crew) until they are done once
-const agentReady = api('/api/config').then(c => { setCrew(c.crew); setAgentName(c.agentName); setSystemCapabilities(c.capabilities); if (!c.onboarded && !location.hash.replace(/^#\/?/, '')) location.hash = '#/welcome'; }).catch(() => { setCrew(false); });
+const agentReady = api('/api/config').then(c => { setAgentName(c.agentName); setSystemCapabilities(c.capabilities);  }).catch(() => { });
 window.addEventListener('hashchange', render);
 render();
 
@@ -205,7 +171,7 @@ async function welcomePanel() {
       } }, '▶ Add the example film') : null,
       ex.installed ? h('span', { class: 'dim' }, 'The example film is in ' + ex.target + ' (scanning…)') : null,
       h('button', { onclick: () => location.hash = '#/settings' }, '📂 Add a folder…')),
-    c.workspace ? h('div', { class: 'sub', style: { marginTop: '10px' } }, 'Your workspace (films, outputs, sounds, thumbnails, archive): ', h('span', { class: 'mono' }, c.workspace)) : null,
+    c.workspace ? h('div', { class: 'sub', style: { marginTop: '10px' } }, 'Your workspace (films, outputs, sounds, archive): ', h('span', { class: 'mono' }, c.workspace)) : null,
     h('div', { class: 'row', style: { gap: '8px', marginTop: '8px', alignItems: 'center' } }, h('span', { class: 'sub' }, 'Render speed:'), renderSpeedControl(c)),
     h('p', { class: 'dim', style: { fontSize: '12.5px', marginBottom: 0 } }, 'The example (examples\\hello-film) is a 10-second film that shows the whole loop: live preview, notes, a chunked render with sound, partial re-renders. What a film folder needs is described in docs\\PROJECT-CONTRACT.md.'));
   return box;
@@ -338,16 +304,6 @@ export async function removeProject(p, after) {
 // ---------- Project
 // the project folder (or a video's folder with the video selected) in the file manager
 export const openFolder = (id, file) => api(`/api/project/${id}/open-folder`, { method: 'POST', body: file ? { file } : {} }).catch(e => toast(e.message, true));
-// "🖼 Thumbnail" on a project: its newest thumbnail, or a new one for it
-async function openProjectThumbnail(p) {
-  try {
-    const list = await api('/api/thumbstudio/list?project=' + encodeURIComponent(p.id));
-    if (list.length) { location.hash = `#/thumbstudio/${list[0].pid}/${list[0].id}`; return; }
-    const t = await api('/api/thumbstudio/new', { method: 'POST', body: { project: p.id, title: p.title || p.name, format: '16:9' } });
-    location.hash = `#/thumbstudio/${t.pid}/${t.tid}`;
-  } catch (e) { toast('Could not open thumbnail: ' + e.message, true); }
-}
-
 async function projectPage(page, id) {
   const p = await api('/api/project/' + id);
   const statusSel = h('select', { onchange: async e => { await api(`/api/project/${id}/meta`, { method: 'POST', body: { status: e.target.value } }); toast('Status saved'); } },
@@ -356,23 +312,11 @@ async function projectPage(page, id) {
     h('div', { class: 'sub' }, h('a', { href: '#/' }, 'Your videos'), ' / ', p.label),
     h('div', { class: 'row', style: { marginTop: '6px' } }, h('h1', {}, p.title), pill('fam', FAMILY[p.family] || p.family), h('span', { class: 'spacer' }),
       h('button', { class: 'primary', onclick: () => openProject(p) }, 'Edit'),
-      h('button', { title: 'Thumbnails for this project (Thumbnail Studio)', onclick: () => openProjectThumbnail(p) }, '🖼 Thumbnail'),
       h('button', { title: p.path, onclick: () => openFolder(id) }, '📂 Open folder'),
       h('button', { onclick: async () => { await api(`/api/project/${id}/rescan`, { method: 'POST' }); render(); } }, 'Rescan'),
       h('button', { class: 'ghost', title: `Remove from the list or send the folder to the ${trashName()}`, onclick: () => removeProject(p, () => { location.hash = '#/'; }) }, '🗑 Remove…'),
       h('span', { class: 'muted' }, 'Status'), statusSel),
   );
-  // this project's thumbnails (Thumbnail Studio), filled in when the list arrives
-  const thumbsBox = h('div', { class: 'ts-project-thumbs', hidden: true });
-  page.append(thumbsBox);
-  api('/api/thumbstudio/list?project=' + encodeURIComponent(id)).then(list => {
-    if (!list?.length) return;
-    thumbsBox.hidden = false;
-    thumbsBox.append(h('h2', {}, `Thumbnails (${list.length})`), h('div', { class: 'row', style: { gap: '10px', flexWrap: 'wrap' } },
-      list.map(t => h('a', { href: `#/thumbstudio/${t.pid}/${t.id}`, class: 'ts-project-thumb', title: t.title },
-        t.cover ? h('img', { src: `/api/thumbstudio/${t.pid}/${t.id}/file?f=${encodeURIComponent(t.cover)}&v=${encodeURIComponent(t.updated || '')}`, loading: 'lazy' }) : h('div', { class: 'dim' }, 'draft'),
-        h('div', {}, h('b', {}, t.title), ' ', h('span', { class: 'dim' }, THUMB_STATUS_LABEL[t.status] || t.status))))));
-  }).catch(() => { });
   // videos
   page.append(h('h2', {}, `Videos (${p.outputs.length})`));
   if (!p.outputs.length) page.append(h('div', { class: 'empty' }, 'No videos in this project yet.'));
@@ -711,10 +655,7 @@ async function settingsPage(page) {
     hidden.map(x => h('tr', {}, h('td', {}, h('b', {}, x.name)), h('td', { class: 'muted mono', style: { fontSize: '12px', wordBreak: 'break-all' } }, x.path), h('td', { class: 'num dim' }, AGO(x.at)),
       h('td', { class: 'num' }, h('button', { onclick: async () => { await api('/api/hidden/restore', { method: 'POST', body: { key: x.key } }); toast(`"${x.name}" restored to the list`); render(); } }, 'Restore')))))));
   const agentIn = h('input', { value: c.agentName || 'Claude', maxlength: '40' });
-  page.append(h('h2', {}, 'Agent name'), h('p', { class: 'sub' }, 'The name shown on review and thumbnail buttons.'), agentIn);
-  // local addition: the crew on or off
-  const crewIn = h('input', { type: 'checkbox', checked: !!c.crew });
-  page.append(h('h2', {}, 'Crew'), h('label', { class: 'row', style: { gap: '8px' } }, crewIn, h('span', {}, 'Use the crew (a Director and its agents). Off: every review button goes back to the Claude conversation editing the film.')));
+  page.append(h('h2', {}, 'Agent name'), h('p', { class: 'sub' }, 'The name shown on the review buttons.'), agentIn);
   const roots = c.roots.map(r => ({ ...r }));
   const list = h('div', {});
   const draw = () => {
@@ -737,13 +678,9 @@ async function settingsPage(page) {
   const arch = h('input', { value: c.archiveDir, style: { width: '420px' } });
   const par = h('select', {}, [1, 2].map(n => h('option', { value: n, selected: c.maxParallelRenders === n }, n === 1 ? 'One render at a time (recommended)' : `2 renders if ${Math.round(c.secondRenderMinFreeMB / 1024)} GB+ RAM is free`)));
   // the other folders Edit Hub writes to or reads from (defaults under Documents\EditHub)
-  const ts = c.thumbstudio || {};
   const dirField = (label, value, help) => { const inp = h('input', { value: value || '', placeholder: 'not set', style: { width: '420px' } }); return { inp, row: h('div', { class: 'row', style: { margin: '6px 0' } }, h('span', { style: { width: '220px' } }, label), inp, folderButton(() => inp.value.trim(), (p) => { inp.value = p; }, label), help ? h('span', { class: 'dim', style: { fontSize: '12px' } }, help) : null) }; };
   const dOut = dirField('Outputs folder', c.outputsDir, 'every render as a hard link, one folder per day');
   const dSnd = dirField('Sound library', c.soundLibDir, 'your music beds and effects for "Add sound"');
-  const dTh = dirField('Thumbnails (shared)', ts.globalDir, 'thumbnails not tied to a project');
-  const dTpl = dirField('Your thumbnail templates', ts.templatesDir);
-  const dSty = dirField('Thumbnail style references', ts.styleRefsDir);
   const dStu = dirField('3D studio engine (optional)', c.studioDir, 'only for ready-made sound effects and studio scenes');
   const skipIn = h('input', { value: (c.skipFolders || []).join(', '), style: { width: '420px' } });
   const I = c.integrations || {};
@@ -753,7 +690,7 @@ async function settingsPage(page) {
     okRow('Browser for renders', !!I.browser, I.browser || 'no Chrome, Chromium or Edge found — renders need a native browser (Snap/Flatpak browsers are not supported)'),
     okRow('Render protection', true, c.capabilities?.cpuAffinity === false ? (c.capabilities.cpuLimitReason || 'CPU limit not available on this system') + '; priority and RAM protection remain available' : 'built in (CPU limit, low priority, RAM slow mode)'),
     okRow('Ready-made sound effects', I.sfx?.ok, I.sfx?.ok ? 'available' : I.sfx?.why || 'not available')));
-  page.append(h('h2', {}, 'Workspace'), h('div', { class: 'sub' }, 'The folder chosen in setup: the default home of every folder below (films, outputs, sounds, thumbnails, archive). Each folder can still be changed on its own here.'),
+  page.append(h('h2', {}, 'Workspace'), h('div', { class: 'sub' }, 'The folder chosen in setup: the default home of every folder below (films, outputs, sounds, archive). Each folder can still be changed on its own here.'),
     h('div', { class: 'row', style: { marginTop: '6px' } }, h('span', { class: 'mono' }, c.workspace || '—')),
     h('h2', {}, 'Render speed'), h('div', { class: 'sub' }, 'The encoder for films whose render script reads VIDEOHUB_ENCODER (every film made from the template). Automatic uses the graphics card when it can, with the same picture quality as the processor. Saved at once; the render dialog can still pick another one for a single render.'),
     h('div', { style: { marginTop: '6px' } }, renderSpeedControl(c)));
@@ -762,16 +699,15 @@ async function settingsPage(page) {
     h('div', { class: 'sub', style: { marginTop: '8px' } }, 'Helper folders inside a watched folder that are never listed as projects (unless they have their own render script):'),
     h('div', { class: 'row', style: { marginTop: '4px' } }, skipIn),
     h('h2', {}, 'Archive folder'), h('div', { class: 'sub' }, 'Old versions are moved here instead of being deleted.'), h('div', { class: 'row', style: { marginTop: '6px' } }, arch, folderButton(() => arch.value.trim(), (p) => { arch.value = p; }, 'Choose archive folder')),
-    h('h2', {}, 'Other folders'), h('div', { class: 'panel' }, dOut.row, dSnd.row, dTh.row, dTpl.row, dSty.row, dStu.row),
+    h('h2', {}, 'Other folders'), h('div', { class: 'panel' }, dOut.row, dSnd.row, dStu.row),
     h('h2', {}, 'Render queue'), par,
     h('h2', {}, 'Tools'), h('div', { class: 'panel kv' }, Object.entries(c.tools).map(([k, v]) => [h('div', { class: 'k' }, k), h('div', { class: 'mono' }, v || h('span', { class: 'red' }, 'not found'))])),
     h('div', { class: 'row', style: { marginTop: '20px' } }, h('button', { class: 'primary', onclick: async () => {
       const v = (i) => i.inp.value.trim() || null;
       try {
-        const saved = await api('/api/config', { method: 'POST', body: { agentName: agentIn.value, crew: crewIn.checked, roots, archiveDir: arch.value.trim(), maxParallelRenders: +par.value,
-          outputsDir: v(dOut), soundLibDir: v(dSnd), studioDir: v(dStu), skipFolders: skipIn.value.split(',').map(s => s.trim()).filter(Boolean),
-          thumbstudio: { ...ts, globalDir: v(dTh) || ts.globalDir, templatesDir: v(dTpl) || ts.templatesDir, styleRefsDir: v(dSty) || ts.styleRefsDir } } });
-        agentIn.value = setAgentName(saved.agentName); setCrew(saved.crew); toast('Saved, rescanning…');
+        const saved = await api('/api/config', { method: 'POST', body: { agentName: agentIn.value, roots, archiveDir: arch.value.trim(), maxParallelRenders: +par.value,
+          outputsDir: v(dOut), soundLibDir: v(dSnd), studioDir: v(dStu), skipFolders: skipIn.value.split(',').map(s => s.trim()).filter(Boolean) } });
+        agentIn.value = setAgentName(saved.agentName); toast('Saved, rescanning…');
       } catch (err) { toast('Could not save: ' + err.message, true); }
     } }, 'Save')),
   );

@@ -1,6 +1,6 @@
 ---
 name: edithub
-description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to your agent", the render queue, or pastes a "Edit Hub: N notes on …" or "Edit Hub Thumbnail: …" message; for a named look or style ("Mum2Mum style", "which styles are there?"); and for thumbnails made from a Edit Hub sketch (hub_thumb_*).
+description: How an agent makes and reviews videos with Edit Hub, the user's local hub for videos written as code (project catalog, live preview that plays a film from its code with no render, review notes on frames, a protected one-at-a-time render queue with partial re-renders). Use whenever the user hands over a recording to edit, or asks for a video, animation, explainer, short or film made in code; whenever a video project is previewed, rendered, re-rendered, reviewed or cleaned up; when the user mentions Edit Hub, review notes, "Send to Claude", the render queue, or pastes a "Edit Hub: N notes on …" message; for a named look or style ("Mum2Mum style", "which styles are there?"); and to cut a raw recording or take a reference video apart.
 ---
 
 # Edit Hub workflow
@@ -22,6 +22,13 @@ When the user names a look ("Mum2Mum style"), asks which styles exist, or has no
 `{{VIDEOHUB_DIR}}`. A style only decides how things look, move and sound: the stages and reviews below stay. Never change
 the files under `styles/` for one film; change the film's own copy.
 
+## The other skills in this folder
+Read one only when its moment comes; `<SKILL_DIR>` in it is its own folder.
+- `{{VIDEOHUB_DIR}}/skill/raw-footage-cut/SKILL.md`: transcribe a raw recording word by word and choose the takes.
+- `{{VIDEOHUB_DIR}}/skill/herk-edit-kit/SKILL.md`: finer cuts of a talking head (silences, stutters, retakes) and an editing playbook.
+- `{{VIDEOHUB_DIR}}/skill/reference-breakdown/SKILL.md`: the user shares a video and wants theirs to work like it.
+In Edit Hub the cut they lead to is written to `roughcut.json` (stage 1 below), not rendered to a new file.
+
 ## The editing order for recorded footage (talking head, long-form, screen recordings)
 Four stages, in this order. **Each stage ends with the user's review; never start the next stage before they approve.**
 Stage 1 matters most: fixing a cut there is cheap, fixing it after the animations is not.
@@ -30,7 +37,7 @@ and stop only for what only they can decide (a line never said, an unclear fact,
 result and list which stages they did not review.
 
 1. **Rough cut (review gate).** Inputs can be several sources: camera takes, screen recordings, other clips (copy
-   them into the film's `raw/` folder). Transcribe word by word, then cut retakes (keep the last clean take), false
+   them into the film's `raw/` folder). Transcribe word by word (`skill/raw-footage-cut`), then cut retakes (keep the last clean take), false
    starts, stutters and dead air (keep a breath at every join), in script order. Write the result as `roughcut.json`
    in the film folder (format: `docs/ROUGHCUT.md`): kept pieces per source, V1 = voice/camera, V2 = clips on top; the
    recordings are never changed, so every cut can be undone. Call `hub_roughcut({project})`: it opens the film's
@@ -42,14 +49,14 @@ result and list which stages they did not review.
    face on V1 and the voice on A1, linked; every animation is its own clip on V2+, tied to the words it shows; voice,
    music and effects are separate sounds. Then the user moves, trims and mutes everything by hand on the same page,
    and only asks you for what needs new code. Check your own stills, have a fresh subagent (one that did not build it)
-   check the frames, then `hub_live` and the notes loop below (sections 2-3). No storyboard unless the user asks for one.
+   check the frames, then `hub_live` and the notes loop below (sections 2-3).
 3. **Sound design (review gate).** Only after the picture is approved: effects on the animation events (whoosh on a
    transition, click or pop on a reveal) from a short list of sounds the user approved, voice untouched, mastered to
    about -14 LUFS. The user listens in the live preview.
 4. **Render.** Only when the user asks, through the queue (section 4).
 
-### From the Claude app, without a crew (since 2026-12-11)
-The Claude conversation is the editor; there is no Director. Edit Hub is only where the user reviews.
+### Working with the page
+The Claude conversation is the editor. Edit Hub is only where the user reviews.
 - **There is one page for a film, the Edit page** (`#/editor/<id>`; the tools print the address). Open it in Claude's
   browser pane at every stage: the rough cut, the edit and the rendered videos are all shown and noted there.
 - **After you open a page, wait in the background and end your turn:**
@@ -59,13 +66,10 @@ The Claude conversation is the editor; there is no Director. Edit Hub is only wh
 - **What the user did by hand stays.** They cut, trim, move, zoom, mute, change levels, fix captions and add text and
   sounds themselves. Read `hub_timeline({project})` right before each change, change only what the note asks, and give
   its `rev` back with `set`: a save made from an older timeline is refused, so read it again.
-- **Storyboard, only when the user asks for one:** write `<film>/storyboard.json` (`{"title","status":"review","w","h",
-  "audio":"<cut voice>","words":"<word timings>","beats":[{"n","t0","t1","says","shows","stills":[…],"motion":"<page with
-  renderOut(t)>"}]}`), then `hub_storyboard({project})`. Every beat shows what its own words say.
-- **Notes:** change only what each note or beat asks: the smallest edit in place, nothing else redone.
+- **Notes:** change only what each note asks: the smallest edit in place, nothing else redone.
 - **Render is the user's button.** Never render yourself. A film page with no render script renders on the graphics
   card (`server/render_page.py`, a third of the processor, time left shown in the queue).
-- **Another account, a fresh chat:** keep `<film>/RESUME.md` current after every beat or note (stage, done, next,
+- **Another account, a fresh chat:** keep `<film>/RESUME.md` current after every step or note (stage, done, next,
   the files that matter, their decisions; at most 40 lines; credits can run out mid-turn). A new conversation that is
   told to continue an edit calls `hub_resume({project})` first and reads only what it names. The user gets the message
   for the other chat (another Claude account, Codex…) from "Continue in another chat" on the Edit page; an agent without
@@ -86,7 +90,6 @@ The Claude conversation is the editor; there is no Director. Edit Hub is only wh
 | `hub_job({id, wait:true})` | Wait for / check a render. |
 | `hub_register_version({file, changedRanges?, note?})` | Register a video made outside the queue. |
 | `hub_cleanup()` | What can be cleaned up (the user approves it in Edit Hub; never delete yourself). |
-| `hub_thumbs` / `hub_thumb_brief` / `hub_thumb_variant` | Thumbnails (see below). |
 
 **Without the MCP tools** (the server is not loaded in this session) the same tools run from the command line:
 `node "{{VIDEOHUB_DIR}}/server/cli.js" <tool> "<json>"`, e.g.
@@ -118,14 +121,14 @@ themselves when it is not running.
 
 Call `hub_live({project: "<film folder>"})`. Open the address it prints. Do **not** render. Then tell the user, **in the user's own language**,
 in one or two sentences: the film is open in Edit Hub's live preview; watch it, click on any frame (or draw on it) to
-leave a note, and press **Send to your agent** when done, then paste the message here.
+leave a note, and press **Send to Claude** when done. Then wait with `hub_wait` in the background.
 If `hub_live` says the page cannot play live, fix the page (the reason says what is missing). Only if the user asked
 for a finished video outright, or the film cannot have a live page, go straight to a render — and say so.
 Do the same after any big change to an already rendered film.
 
 ## 3. Notes arrive → fix them in code
 
-The pasted message starts `Edit Hub: N notes on "…"` and names the project folder: pass it as `project` to every
+The message (from `hub_wait`, or pasted) starts `Edit Hub: N notes on "…"` and names the project folder: pass it as `project` to every
 `hub_*` call, whatever folder this chat runs in. If this chat does not know the project yet, read its
 STATE.md / CLAUDE.md / README first.
 1. `hub_notes({project})` → for each note open the `close-up` picture with Read (the full annotated frame only if the
@@ -150,35 +153,15 @@ render protection keeps the PC usable). `mode:"preview"` gives a quick half-size
   sentence that closing it makes the render faster. Never close anything yourself.
 - After the first full render set the status `review` (`hub_project({set:{status:"review"}})`); the user moves it to
   `approved` / `published`.
-- When it is done, give the user the version and the path, and point them to **Watch only the changes** in Edit Hub,
-  which plays just the re-rendered ranges; the **Check fixes** tour walks the fixed notes (before/after) and the user
-  either approves them or marks them "Still there" — those come back to you as `reopened`.
+- When it is done, give the user the version and the path, and the ranges that changed. In the Notes
+  tab, **Check fixes** goes to the fixed notes one by one and the user either approves them or marks them "Still there" — those come back to you as `reopened`.
 
 ## What the user changes in Edit Hub without you
-A film's `tweaks.json` holds edits the user makes in Edit Hub: `sound` (levels, "Remove music", ducking),
+A film's `tweaks.json` holds edits the user makes in Edit Hub: `sound` (levels, ducking, noise reduction),
 `audio.clips` (sounds added on the timeline, files in `vhaudio/`), and — on engines with Edit Hub's hooks — `shots` /
 `cuts` (scene editor), `items2d` / `actors2d` (2D layers, files in `vh2d/`). Never delete or overwrite these files or
-keys when you edit the film; read them when a note mentions something the code does not draw. "Make permanent" = move
+keys when you edit the film; read them when a note mentions something the code does not draw. To make one permanent, move
 an entry into the film's code and remove it from `tweaks.json`.
-
-## Thumbnails
-The user lays a thumbnail out in Edit Hub → Thumbnail and presses **Send to your agent**, which copies a message starting
-`Edit Hub Thumbnail: "…"`. Then: `hub_thumb_brief({id})` → Read `sketch.png` (annotated) and `layout.png` (the
-composition guide; if missing, ask the user to press "Export" first) → generate with whatever image tool you have
-(layout.png as the first reference image) → `hub_thumb_variant({id, file, prompt?, parent?, fixes?})`. Never draw the
-title text into the image: the user adds it in Edit Hub's Final step. New templates go into the user templates folder
-(Settings) in the format of `{{VIDEOHUB_DIR}}/templates/thumbnail/SCHEMA.md`.
-
-## Brand posts
-A brand's posts (1:1, 4:5, 9:16 pictures, carousels) are made from **post styles**: pages in the crew folder's
-`post-styles/<id>/`, written to the contract in `{{VIDEOHUB_DIR}}/templates/post-styles/README.md` (read it before
-writing or changing a style). Same rule as films: **preview first, render only when the user asks.**
-`hub_post_styles({crew?})` lists styles and their slots (with max lengths) → `hub_post_live({style, post?, format?, page?})`
-opens the preview, then STOP and wait for notes → `hub_post_notes({style | post})` → fix the style code (the preview
-reloads itself), then `hub_post_note_update({style | post, id, status:"fixed", reply})` for each note →
-`hub_post_render({posts:[folders]})` only on the user's request. `hub_post_fill({post | posts[], values})` writes a
-post's slot values; keep text within each slot's max length and in the brand's language (carousel keys are
-`<pageId>.<slotKey>`). `crew` is a crew id (its folder name) or folder; default the active crew.
 
 ## Cleanup
 Intermediate files (silent renders next to a voiced final, old chunks, browser profiles, old QA frames, old versions)

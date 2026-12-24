@@ -16,20 +16,20 @@ function load(saved = { port: 7788, roots: [{ path: fixture('films'), type: 'con
   return { ...ctx.api, written };
 }
 
-test('a bad POST /api/config body cannot break the roots, thumbstudio or port', () => {
+test('a bad POST /api/config body cannot break the roots or port', () => {
   const c = load();
-  let r = c.saveConfig({ roots: 'oops', port: 'abc', thumbstudio: 5 });
-  assert.equal(r.roots.length, 1); assert.equal(r.roots[0].path, fixture('films')); assert.equal(r.port, 7788); assert.equal(r.thumbstudio.templatesDir, fixture('base', 'thumbnail-templates'));
-  r = c.saveConfig({ roots: [{ path: fixture('a'), type: 'weird' }, { nope: 1 }, null, { path: 3 }, { path: fixture('b'), type: 'media', enabled: false }], port: '7799', thumbstudio: { styleRefsDir: fixture('styles') } });
+  let r = c.saveConfig({ roots: 'oops', port: 'abc' });
+  assert.equal(r.roots.length, 1); assert.equal(r.roots[0].path, fixture('films')); assert.equal(r.port, 7788);
+  r = c.saveConfig({ roots: [{ path: fixture('a'), type: 'weird' }, { nope: 1 }, null, { path: 3 }, { path: fixture('b'), type: 'media', enabled: false }], port: '7799' });
   assert.deepEqual(JSON.parse(JSON.stringify(r.roots)), [{ path: fixture('a'), type: 'container', enabled: true }, { path: fixture('b'), type: 'media', enabled: false }]);
-  assert.equal(r.port, 7799); assert.equal(r.thumbstudio.styleRefsDir, fixture('styles')); assert.equal(r.thumbstudio.globalDir, fixture('base', 'thumbnails'));
+  assert.equal(r.port, 7799);
   r = c.saveConfig(null); assert.equal(r.roots.length, 2); assert.equal(c.written.length, 3);
 });
 
 test('baseDir: environment, then saved workspace, then Documents/EditHub; folder defaults follow it', () => {
   let c = load({ baseDir: fixture('Work', 'VH'), roots: [] }, {}); c.config();
   assert.equal(c.baseDir(), fixture('Work', 'VH')); assert.equal(c.config().outputsDir, fixture('Work', 'VH', 'outputs'));
-  assert.equal(c.config().thumbstudio.globalDir, fixture('Work', 'VH', 'thumbnails')); assert.equal(c.defaultFilmsDir(), fixture('Work', 'VH', 'films'));
+  assert.equal(c.defaultFilmsDir(), fixture('Work', 'VH', 'films'));
   c = load({ baseDir: fixture('Work', 'VH'), roots: [] }, { VIDEOHUB_BASE_DIR: fixture('scratch') }); c.config(); assert.equal(c.baseDir(), fixture('scratch'));
   c = load({ roots: [] }, {}); c.config(); assert.equal(c.baseDir(), fixture('docs', 'EditHub'));
   c = load({ baseDir: path.join('relative', 'bad'), roots: [] }, {}); c.config(); assert.equal(c.baseDir(), fixture('docs', 'EditHub'));

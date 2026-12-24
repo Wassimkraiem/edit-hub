@@ -1,7 +1,5 @@
-/* local addition: Edit Hub on a phone (phone access over Tailscale). Loaded last; only narrow screens change.
-   Phone use is on the move: talk to the Director, watch a film and leave notes, check renders, approve plans.
-   So: a bottom tab bar in thumb reach (Edit, Approvals, Settings, More), one column, chat first,
-   the film player first on the review page, and nothing that scrolls the page sideways. */
+/* Edit Hub in a narrow window (Claude's browser pane beside the chat). Loaded last; only narrow screens change:
+   a bottom tab bar, one column, the player first, and nothing that scrolls the page sideways. */
 .nav .nav-break { display: none; }
 @media (min-width: 761px) { .nav a.rest:not(.on) { display: none; } .side.open .nav a.rest:not([hidden]) { display: flex; } }   /* the menu is Edit and Settings; More shows the rest */
 @media (max-width: 760px) {
@@ -26,7 +24,6 @@
   .side.open .nav a:not(.tab):not(.nav-more):not([hidden]) { display: flex; order: -1; flex: 0 0 33.333%; min-height: 48px; font-size: 14px; }
   .nav a.tab, .nav .nav-more { order: 1; }
   .side.open .nav .nav-break { display: block; order: 0; flex: 0 0 100%; height: 6px; border-bottom: var(--rule-hair, 1px) solid var(--color-rule, var(--border)); margin-bottom: 2px; }
-  .side .convbusy { position: fixed; left: 8px; right: 8px; bottom: calc(var(--tabbar-h) + 8px); z-index: 61; margin: 0; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
 
   /* ---- every page: phone padding, wrapping titles, fields iOS does not zoom into */
   .page { padding: 14px 12px 32px; max-width: 100%; }
@@ -43,16 +40,6 @@
   .kv { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }   /* label above value: two columns do not fit a phone */
   .kv > * { min-width: 0; overflow-wrap: anywhere; }
   .kv .k { margin-top: 8px; }
-
-  /* ---- Crew: the chat first and full height; channels, history and agents below it */
-  .page.cw { display: flex; flex-direction: column; height: auto; min-height: 100%; }
-  .page.cw > .cw-main { height: calc(100dvh - var(--tabbar-h) - env(safe-area-inset-top)); order: 1; }
-  .page.cw > .cw-side { order: 2; max-height: none; overflow: visible; border-bottom: 0; border-top: var(--rule-hair) solid var(--cw-line); }
-  .cw-top, .dc-top { flex-wrap: wrap; row-gap: 6px; padding-inline: 12px; }
-  .cw-top h1, .dc-top h1, .dc-top h2 { white-space: nowrap; }
-  .dc-accts { overflow-x: auto; max-width: 100%; scrollbar-width: none; }
-  .dc-acct-card { flex: none; max-width: 70vw; }
-  .dc-board { padding-inline: 12px; scrollbar-width: none; }
 
   /* ---- review: the player first, then the drawing tools as a row, the notes, the timeline; the page scrolls */
   .page.page-editor { height: auto; overflow: visible; padding: 6px 6px 16px; }

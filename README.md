@@ -26,8 +26,8 @@ it switches itself off.
 - **Renders that leave your computer usable.** One at a time, with processor and memory protection. A later fix can render only
   the seconds that changed, for films rendered in chunks.
 - **Ready-made styles**, below.
-- **Also in the box:** a Director and a small crew of agents you can talk to, thumbnails, product picture posts, disk
-  clean-up, and review from your phone.
+- **Skills included:** cutting raw recordings, a talking-head editing playbook, and taking a reference video apart so yours can
+  work the same way.
 
 ## Styles
 
@@ -122,16 +122,15 @@ login" before you update, then delete the EditHub shortcut and any `open.cmd` or
 
 ## Privacy and security
 Edit Hub runs on your computer and answers only on `127.0.0.1:7790`. Never open that port to the internet: Edit Hub can run
-commands on your computer. Phone access is off until you turn it on; it uses your private Tailscale network and a PIN. Speech
-is turned into text on your computer. What Claude reads while it works (the text, the code, still pictures) goes to your
+commands on your computer. Speech is turned into text on your computer. What Claude reads while it works (the text, the code, still pictures) goes to your
 Claude account, like any Claude Code chat.
 
 ## For developers
 Node, ES modules and plain JavaScript, with no build step. `npm test` runs the tests. Start with [CLAUDE.md](CLAUDE.md) and the
 [architecture](docs/ARCHITECTURE.md). What a film folder contains: [project contract](docs/PROJECT-CONTRACT.md). Every tool Claude
-uses also runs from a terminal: `node server/cli.js <tool> "<json>"`. Moving from an older VideoHub: [migrating](docs/MIGRATING.md).
+uses also runs from a terminal: `node server/cli.js <tool> "<json>"`.
 
 ## Credits and licence
-[MIT](LICENSE). Based on [VideoHub](https://github.com/TensaikunYT/Videohub) by its contributors. The cut pipeline in the starter
-crew is [herk-edit-kit](https://github.com/nateherkai/herk-edit-kit) by Nate Herk (MIT). Fonts and sounds in the styles keep their
+[MIT](LICENSE). Based on [VideoHub](https://github.com/TensaikunYT/Videohub) by its contributors. One of the cutting
+skills is [herk-edit-kit](https://github.com/nateherkai/herk-edit-kit) by Nate Herk (MIT). Fonts and sounds in the styles keep their
 own licences, next to the files.

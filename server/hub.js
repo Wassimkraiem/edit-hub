@@ -5,7 +5,6 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
 import { reveal, capabilities, findBrowser } from './platform.js';
 import { config, saveConfig, discoverRoots, baseDir } from './config.js';
 import { detectEncoders, LABELS as ENC_LABELS } from './encoders.js';
@@ -17,7 +16,6 @@ import { readMeta, normalizeMeta } from './legacy.js';
 import * as example from './example.js';
 import * as notesApi from './notes.js';
 import * as eventsApi from './events.js';
-import * as storyboardApi from './storyboard.js';   // local addition: the storyboard stage   // local addition: review buttons wake the Claude conversation
 import * as jobs from './jobs.js';
 import * as media from './media.js';
 import * as live from './live.js';
@@ -25,31 +23,15 @@ import { refreshSources } from './source-revision.js';
 import * as sound from './sound.js';
 import * as outputsApi from './outputs.js';
 import * as ciktilar from './ciktilar.js';
-import * as layersApi from './layers.js';
-import * as scenesApi from './scenes.js';
 import * as edit2d from './edit2d.js';
 import * as soundEdit from './soundedit.js';
 import * as tweaksApi from './tweaks.js';
 import { openFile } from './open-file.js';
 import { transcript } from './transcript.js';
 import { ramHogs } from './ramhogs.js';
-import * as thumbstudio from './thumbstudio/store.js';
-import * as term from './terminal.js';   // local addition: the Crew page (a real Claude Code terminal, crew files, voice input)
-import * as crew from './crew.js';
-import * as voice from './voice.js';
-import * as requirements from './requirements.js';
-import * as history from './history.js';
-import * as scripts from './scripts.js';
-import * as director from './director.js';
-import * as onboarding from './onboarding.js';
 import { editAudio, undoAudio } from './audiocut.js';
-import * as posting from './posting.js';
-import * as postsBrand from './posts-brand.js';
-import * as posts from './posts.js';
-import * as postsRender from './posts-render.js';
 import * as roughcut from './roughcut.js';
 import * as timeline from './timeline.js';
-import * as remote from './remote.js';
 
 const UI = path.join(HUB_DIR, 'ui');
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.mp4': 'video/mp4', '.webm': 'video/webm', '.mov': 'video/quicktime', '.json': 'application/json', '.woff2': 'font/woff2', '.wav': 'audio/wav', '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.ogg': 'audio/ogg', '.aac': 'audio/aac', '.flac': 'audio/flac' };
@@ -66,7 +48,7 @@ try { fs.watch(UI, { recursive: true }, () => { clearTimeout(uiTimer); uiTimer =
 
 // ---------- live events (SSE)
 const clients = new Set();
-export function broadcast(type, data) { const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const res of clients) if (!res.only || res.only.has(type)) res.write(msg); }   // only: an invited person's window gets film events, not the Director's
+export function broadcast(type, data) { const msg = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`; for (const res of clients) res.write(msg); }
 onScan(ev => { if (ev.phase === 'done' || ev.type === 'project') invalidate(); broadcast('scan', ev); });
 // warm the cleanup list in the background after a scan so pages open fast
 onScan(ev => { if (ev.phase === 'done') setTimeout(() => { findCandidates().catch(() => { }); }, 200); });
@@ -88,12 +70,10 @@ function rendersPayload(withHistory = true) {
 
 // ---------- helpers
 const send = (res, code, body, type = 'application/json; charset=utf-8') => { res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' }); res.end(typeof body === 'string' || Buffer.isBuffer(body) ? body : JSON.stringify(body)); };
-// _body: a phone request's body, read early to check it
-const readBody = req => req._body !== undefined ? Promise.resolve(req._body) : new Promise((resolve, reject) => { const bufs = []; let n = 0; req.on('data', b => { n += b.length; if (n > 50 << 20) { reject(new Error('too large')); req.destroy(); } else bufs.push(b); }); req.on('end', () => { const t = Buffer.concat(bufs).toString('utf8'); try { resolve(t ? JSON.parse(t) : {}); } catch { resolve({}); } }); req.on('error', reject); });
+const readBody = req => new Promise((resolve, reject) => { const bufs = []; let n = 0; req.on('data', b => { n += b.length; if (n > 50 << 20) { reject(new Error('too large')); req.destroy(); } else bufs.push(b); }); req.on('end', () => { const t = Buffer.concat(bufs).toString('utf8'); try { resolve(t ? JSON.parse(t) : {}); } catch { resolve({}); } }); req.on('error', reject); });
 // files we are willing to serve: inside a root, the archive, or a project's .videohub folder
 function allowedFile(p) {
-  const ts = config().thumbstudio || {};
-  const roots = config().roots.map(r => r.path).concat([config().archiveDir, media.PROXY, ts.globalDir, ts.templatesDir, ts.styleRefsDir, posts.postsRoot()].filter(Boolean));
+  const roots = config().roots.map(r => r.path).concat([config().archiveDir, media.PROXY].filter(Boolean));
   return roots.some(r => isInside(p, r));
 }
 function serveFile(req, res, file) {
@@ -132,16 +112,6 @@ function projectMetaPath(p) { return p.group ? path.join(DATA_DIR, 'meta', p.id 
 const routes = [];
 const route = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
 
-// local addition: Skills tab. A generator of your own (config skillsPage: a script printing the page with --stdout)
-// if you set one; otherwise a plain list of the skills your crew can use.
-route('GET', '/skills.html', (req, url, g, res) => new Promise(done => {
-  const gen = config().skillsPage;
-  if (gen && fs.existsSync(gen)) return execFile(process.execPath, [gen, '--stdout'], { maxBuffer: 64e6 },
-    (e, out) => { send(res, e ? 500 : 200, e ? 'Skills page failed: ' + e.message : out, 'text/html; charset=utf-8'); done(); });
-  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const items = crew.skills().map(n => '<li><b>' + esc(n) + '</b></li>').join('');
-  send(res, 200, '<!doctype html><meta charset=utf-8><link rel=stylesheet href="/lumen.css"><body style="padding:24px"><h1>Skills</h1><p>Skills in ~/.claude/skills and in your crew folder (.claude/skills). Add one to an agent from the Crew page.</p><ul>' + items + '</ul>', 'text/html; charset=utf-8'); done();
-}));
 route('GET', '/api/ping',() => ({ ok: true, app: ID, pid: process.pid }));
 route('GET', '/api/projects', async (req, url) => {
   if (url.searchParams.get('refresh') === '1' || !index().at) await scan();
@@ -177,28 +147,11 @@ route('POST', '/api/project/:id/meta', async (req, url, { id }) => {
   const meta = normalizeMeta({ ...before, ...body, updated: new Date().toISOString() });   // a Turkish status word is accepted too
   writeJson(file, meta);
   const fresh = await rescanProject(id);
-  if (meta.status === 'approved' && before.status !== 'approved') {   // the channel's standing posting plan books it
-    const final = fresh.outputs.find(o => o.rel === fresh.latest && o.role === 'final') || fresh.outputs.filter(o => o.role === 'final').sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0];
-    try { posting.approved(fresh, { video: final?.path }); } catch (e) { console.error('posting:', e.message); }
-  }
   return lite(fresh);
 });
 route('POST', '/api/project/:id/rescan', async (req, url, { id }) => lite(await rescanProject(id)));
 // a film with no video yet: the picture its live page drew (the card draws it and sends it here; X-Stale = code is newer)
 const LIVE_THUMBS = path.join(DATA_DIR, 'thumbs');
-// the last automatic scan of a live film (ui/review/autoscan.js): ranges of problems, kept with the project
-route('GET', '/api/project/:id/autoscan', (req, url, { id }) => {
-  const p = project(id); if (!p) throw Object.assign(new Error('Project not found'), { code: 404 });
-  return readJson(path.join(p.path, '.videohub', 'autoscan.json'), null);
-});
-route('PUT', '/api/project/:id/autoscan', async (req, url, { id }) => {
-  const p = project(id); if (!p) throw Object.assign(new Error('Project not found'), { code: 404 });
-  const b = await readBody(req);
-  if (!b || !Array.isArray(b.ranges)) throw Object.assign(new Error('missing ranges'), { code: 400 });
-  fs.mkdirSync(path.join(p.path, '.videohub'), { recursive: true });
-  writeJson(path.join(p.path, '.videohub', 'autoscan.json'), { ...b, ranges: b.ranges.slice(0, 2000) });
-  return { ok: true };
-});
 const TWEAK_CLEANERS = { cleanAudio: soundEdit.cleanAudio, cleanItems: edit2d.cleanItems, cleanActors: edit2d.cleanActors };
 // the scene editor's fixes (camera, objects) for pages that draw them themselves (3D studio engine/tweaks.js)
 route('GET', '/api/project/:id/tweaks', (req, url, { id }) => {
@@ -347,38 +300,17 @@ route('POST', '/api/config', async (req) => { const body = await readBody(req); 
 route('GET', '/api/encoders', async (req, url) => ({ ...(await detectEncoders({ ffmpeg: TOOLS.ffmpeg, cacheFile: path.join(DATA_DIR, 'encoders.json'), refresh: url.searchParams.get('refresh') === '1' })), chosen: config().render?.encoder || 'auto', labels: ENC_LABELS }));
 notesApi.routes(route, readBody);
 eventsApi.routes(route, readBody);
-storyboardApi.routes(route, readBody);
-thumbstudio.routes(route, readBody);
 sound.routes(route, project, timeline.settled);
 outputsApi.routes(route, readBody);
 ciktilar.routes(route);
-layersApi.routes(route);
-scenesApi.routes(route, readBody);
 edit2d.routes(route, readBody);
 soundEdit.routes(route, readBody);
 jobs.routes(route, readBody);
 media.routes(route, allowedFile);
 media.onProxy(ev => broadcast('proxy', ev));
 notesApi.onNote(ev => broadcast('note', ev));
-thumbstudio.onStore(ev => broadcast('thumbstudio', ev));
-term.routes(route, readBody);
-crew.routes(route, readBody);
-voice.routes(route);
-term.onTerm(ev => broadcast('term', ev));
-requirements.routes(route);
-history.routes(route);
-scripts.routes(route, readBody);
-director.routes(route, readBody);
-onboarding.routes(route, readBody);
-director.onDirector(ev => broadcast('director', ev));
-posting.routes(route, readBody);
-postsBrand.routes(route, readBody);
-posts.routes(route, readBody, broadcast);
-postsRender.routes(route, readBody, broadcast);
 roughcut.routes(route, readBody, project);
 timeline.routes(route, readBody, project);
-posting.onPosting(ev => { broadcast('posting', ev); const e = ev.entry; if (['booked', 'failed', 'no-video', 'no-channel', 'no-slot'].includes(e.state)) outputsApi.notifyWindows(e.state === 'booked' ? `Scheduled: ${e.title}` : `Not scheduled: ${e.title}`, e.state === 'booked' ? `${e.channel}, ${e.slotLabel}` : e.why || ''); });
-requirements.onSetup(ev => broadcast('setup', ev));
 setTimeout(() => { try { notesApi.resumePending(index().projects); } catch (e) { console.error('[notes] resume:', e.message); } }, 8000);
 
 // local addition: quick audio fixes from the editor (mute or cut a range, undo), straight with ffmpeg
@@ -411,7 +343,6 @@ route('GET', '/api/project/:id/live', async (req, url, { id }) => {
 
 route('GET', '/api/events', (req, url, _, res) => {
   res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
-  if (req.person && !req.person.owner) res.only = new Set(['version', 'scan', 'job', 'note', 'proxy', 'live-changed']);
   res.write(`event: hello\ndata: ${JSON.stringify({ v: uiVersion })}\n\n`); clients.add(res);
   req.on('close', () => { clients.delete(res); lastUse = Date.now(); });   // the 2 min count from the window closing
   softScan(30e3);   // an Edit Hub page opened: pick up projects other chats made meanwhile
@@ -455,7 +386,7 @@ const GUARD_OFF = process.env.VIDEOHUB_GUARD === 'off';   // test instances: nev
 let lastUse = Date.now();
 setInterval(async () => {
   const g = guardState();
-  if (clients.size || jobs.busy() || term.busy() || director.busy() || cleanStatus()?.state === 'running' || notesApi.busyPictures() || media.makingCopies() || index().scanning || (!GUARD_OFF && g.running && (g.renders || []).length)) { lastUse = Date.now(); return; }
+  if (clients.size || jobs.busy() || cleanStatus()?.state === 'running' || notesApi.busyPictures() || media.makingCopies() || index().scanning || (!GUARD_OFF && g.running && (g.renders || []).length)) { lastUse = Date.now(); return; }
   if (Date.now() - lastUse < IDLE_MS) return;
   console.log('Edit Hub: not in use, closing together with the render protection.');
   if (!GUARD_OFF) await quitGuard().catch(() => { });
@@ -477,34 +408,16 @@ function foreign(req) {
   }
   return null;
 }
-const projectOfFile = f => index().projects.filter(p => !p.group && isInside(f, p.path)).sort((a, b) => b.path.length - a.path.length)[0] || null;
-// what an invited person's lists show: only the films of their channels
-function narrow(req, pathname, out) {
-  const pr = req.person; if (!pr || pr.owner || !out) return out;
-  const mine = p => remote.rank(pr, p.path) >= 1;
-  if (pathname === '/api/projects') return { ...out, projects: out.projects.filter(p => !p.group && mine(p)) };
-  if (pathname === '/api/find') { if (!mine(out)) throw Object.assign(new Error('not your channel'), { code: 403 }); return out; }
-  if (pathname === '/api/jobs') return Array.isArray(out) ? out.filter(j => { const p = project(j.project); return p && mine(p); }) : out;
-  return out;
-}
-// one handler for both doors: this computer (127.0.0.1) and, when phone access is on, the Tailscale address
-async function handle(req, res, remoteIp) {
-  const why = remoteIp ? remote.foreignRemote(req, remoteIp) : foreign(req);
+async function handle(req, res) {
+  const why = foreign(req);
   if (why) { res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('Edit Hub: only Edit Hub pages and tools on this computer may use this server (' + why + ')'); }
   const url = new URL(req.url, 'http://127.0.0.1');
   if (url.pathname !== '/api/ping') lastUse = Date.now();   // RenderGuard's keep-alive ping is not a use
   try {
-    if (remoteIp) {   // the phone door: signed in, and only what that person may reach
-      req.remote = true; req.person = remote.personOf(req);
-      const open = (req.method === 'POST' && url.pathname === '/api/remote/login') || (req.method === 'GET' && url.pathname === '/api/remote/me');
-      if (!open && req.person && !req.person.owner && req.method !== 'GET' && (url.pathname.endsWith('/meta') || url.pathname === '/api/jobs')) req._body = await readBody(req);
-      const no = open ? null : remote.decide({ person: req.person, method: req.method, pathname: url.pathname, url, project, projectOfFile, body: req._body });
-      if (no) return send(res, no === 'sign-in' ? 401 : 403, { error: no === 'sign-in' ? 'Sign in to Edit Hub first.' : 'Not allowed for your role (' + no + ').' });
-    }
     for (const r of routes) {
       if (r.method !== req.method) continue;
       const m = url.pathname.match(r.re); if (!m) continue;
-      const out = narrow(req, url.pathname, await r.fn(req, url, m.groups || {}, res));
+      const out = await r.fn(req, url, m.groups || {}, res);
       if (out !== undefined && !res.headersSent) send(res, 200, out);
       return;
     }
@@ -517,7 +430,7 @@ async function handle(req, res, remoteIp) {
     }
     // (browsers don't always send a Referer for module imports, so the cookie set by /live/<id>/... decides too)
     const ref = (req.headers.referer || '').match(/\/live\/([0-9a-f]{12})\//) || (req.headers.cookie || '').match(/(?:^|;\s*)vhlive=([0-9a-f]{12})/);
-    if (ref && !fs.existsSync(path.join(UI, decodeURIComponent(url.pathname)))) { const lp = project(ref[1]); if (lp && (!req.person || remote.rank(req.person, lp.path) >= 1) && fs.existsSync(path.join(lp.studio || lp.path, decodeURIComponent(url.pathname)))) return live.serve(req, res, lp, url.pathname.slice(1)); }
+    if (ref && !fs.existsSync(path.join(UI, decodeURIComponent(url.pathname)))) { const lp = project(ref[1]); if (lp && fs.existsSync(path.join(lp.studio || lp.path, decodeURIComponent(url.pathname)))) return live.serve(req, res, lp, url.pathname.slice(1)); }
     // static UI
     let f = path.join(UI, decodeURIComponent(url.pathname === '/' ? '/index.html' : url.pathname));
     if (!isInside(f, UI) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(UI, 'index.html');
@@ -527,7 +440,7 @@ async function handle(req, res, remoteIp) {
     if (!res.headersSent) send(res, e.code && e.code >= 400 && e.code < 600 ? e.code : 500, { error: String(e.message || e) });
   }
 }
-const server = http.createServer((req, res) => handle(req, res, null));
+const server = http.createServer(handle);
 
 const port = +(process.env.VIDEOHUB_PORT || config().port || PORT);
 server.on('error', e => { if (e.code === 'EADDRINUSE') { console.error(`Edit Hub is already running (port ${port}).`); process.exit(0); } throw e; });
@@ -535,32 +448,4 @@ server.listen(port, '127.0.0.1', () => {
   console.log(`Edit Hub: http://127.0.0.1:${port}`);
   if (!index().at || index().projects.length === 0) scan().catch(e => console.error('scan:', e.message)); else scan().catch(() => { });
   if (process.env.VIDEOHUB_JOBS !== 'off') jobs.resume();   // test instances never pick up the real render queue
-  syncRemote(); setInterval(syncRemote, 60e3).unref();   // Tailscale may sign in (or change address) after Edit Hub starts
 });
-
-// ---------- the phone door: a second listener on the Tailscale address only, while phone access is on
-let phone = null;
-function syncRemote() {
-  const want = remote.settings().on ? remote.tailscaleIp() : null;
-  if (phone && phone.ip === want) return;
-  if (phone) { phone.server.close(); phone = null; }
-  if (!want) return;
-  const s = http.createServer((req, res) => handle(req, res, want));
-  s.on('error', e => { console.error('phone access:', e.message); if (phone?.server === s) phone = null; });
-  s.listen(port, want, () => console.log(`Edit Hub phone access: http://${want}:${port}`));
-  phone = { server: s, ip: want };
-}
-route('POST', '/api/remote/login', async (req, url, g, res) => {
-  const r = remote.login(await readBody(req), req.socket.remoteAddress);
-  res.setHeader('Set-Cookie', remote.cookie(r.token)); return { person: r.person };
-});
-route('POST', '/api/remote/logout', (req, url, g, res) => { remote.logout(req.person); res.setHeader('Set-Cookie', remote.cookie(null)); return { ok: true }; });
-route('GET', '/api/remote/me', req => ({ remote: !!req.remote, person: req.person ? { name: req.person.name, owner: req.person.owner, roles: req.person.roles } : null }));
-route('GET', '/api/remote/status', () => ({ ...remote.status(port), listening: !!phone }));
-route('PUT', '/api/remote/on', async req => { const r = remote.setOn(await readBody(req)); syncRemote(); return { ...remote.status(port), listening: !!phone, ...r }; });
-route('POST', '/api/remote/people', async req => remote.savePerson(await readBody(req)));
-route('POST', '/api/remote/people/remove', async req => remote.removePerson(await readBody(req)));
-// the working Director's open questions (plan approvals), for an approver of its channel on a phone, or you here
-const mayAnswer = req => !req.remote || remote.rankIn(req.person, crew.crewDir()) >= 2;
-route('GET', '/api/remote/asks', req => ({ channel: crew.crews().find(c => c.active)?.name || null, asks: mayAnswer(req) ? director.pendingAsks() : [] }));
-route('POST', '/api/remote/asks/answer', async req => { if (!mayAnswer(req)) throw Object.assign(new Error('You can answer this channel\'s questions only as its approver.'), { code: 403 }); return director.answer(await readBody(req)); });

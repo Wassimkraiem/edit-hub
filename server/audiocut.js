@@ -24,7 +24,7 @@ export function replace(tmp, file) {
 export function filmAudio(p) {
   const f = audioOf(p, readMeta(path.join(vhDir(p), 'project.json'), {}));
   if (!f) throw bad('This film has no audio file to edit.');
-  if (!isInside(f, p.path) || !EDITABLE.test(f)) throw bad('The film plays its sound from a render, not an audio file of its own; ask the Director to fix the sound in the code.');
+  if (!isInside(f, p.path) || !EDITABLE.test(f)) throw bad('The film plays its sound from a render, not an audio file of its own; ask Claude to fix the sound in the code.');
   return f;
 }
 // words.json in the film folder, in the simple form only; anything else is left alone

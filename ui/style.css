@@ -31,9 +31,6 @@ input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; }
 .nav a:hover { background: var(--card); color: var(--text); }
 .nav a.on { background: var(--card2); color: var(--text); }
 .nav .count { margin-left: auto; font-size: 12px; background: var(--accent-bg); color: var(--accent); border-radius: 10px; padding: 0 7px; }
-.side .convbusy { margin-top: 8px; padding: 8px 10px; border-radius: var(--r); background: var(--card2); font-size: 12px; color: var(--text); display: flex; align-items: center; gap: 8px; }
-.side .convbusy[hidden] { display: none; }
-.side .convbusy span { flex: 1; }
 .side .live { margin-top: auto; padding: 10px; border-top: 1px solid var(--border); font-size: 12px; color: var(--muted); display: grid; gap: 6px; }
 .main { overflow: auto; }
 .page { padding: 22px 28px 60px; max-width: 1500px; }
@@ -204,6 +201,3 @@ td.nowrap { white-space: nowrap; }
 .render-controls { white-space: normal !important; min-width: 170px; }
 .render-controls button { margin: 2px; padding: 5px 8px; font-size: 12px; }
 .current-render-settings { margin-bottom: 22px; }
-
-/* local addition: the crew switched off (Settings: crew) hides its pages and the Director's busy bar */
-.no-crew [data-nav="crew"], .no-crew [data-nav="scripts"], .no-crew [data-nav="posts"], .no-crew [data-nav="skills"], .no-crew [data-nav="approvals"], .no-crew #convBusy { display: none !important; }

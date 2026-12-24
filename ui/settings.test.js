@@ -17,7 +17,7 @@ const walk = node => typeof node === 'object' && node ? [node, ...(node.children
 
 async function settings({ platform = 'linux', roots = ['/home/me/film'], failSave = false } = {}) {
   const calls = [], messages = [], pickers = [];
-  const config = { capabilities: { platform }, agentName: 'Claude', roots: roots.map(path => ({ path, type: 'container', enabled: true })), archiveDir: '/home/me/archive', maxParallelRenders: 1, secondRenderMinFreeMB: 8000, tools: {}, thumbstudio: {} };
+  const config = { capabilities: { platform }, agentName: 'Claude', roots: roots.map(path => ({ path, type: 'container', enabled: true })), archiveDir: '/home/me/archive', maxParallelRenders: 1, secondRenderMinFreeMB: 8000, tools: {} };
   const ctx = { h: element, sameFolder, setSystemCapabilities, setAgentName, toast: (message, error) => messages.push({ message, error }),
     api: async (url, options) => {
       if (url === '/api/guard/settings') throw new Error('not needed');

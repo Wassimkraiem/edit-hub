@@ -124,5 +124,5 @@ export function processAlive(pid) { try { process.kill(pid, 0); return true; } c
 export const fmtGB = b => (b / 1073741824).toFixed(b >= 10 * 1073741824 ? 0 : 1) + ' GB';
 export const now = () => new Date().toISOString();
 
-// a page hash the hub may show in a window (POST /api/show); a query is allowed for pages like #/posts/<crew>/<style>?post=…&format=…
+// a page hash the hub may show in a window (POST /api/show); a query is allowed
 export const isShowHash = h => typeof h === 'string' && /^#\/[\w\-/~%.]*(\?[\w\-/~%.=&+]*)?$/.test(h);

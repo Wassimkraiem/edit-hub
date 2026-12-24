@@ -1,19 +1,19 @@
 # Edit Hub: notes for agents working on this repo
 
-Edit Hub is a local web page, opened by Claude in its browser pane, for reviewing code-made videos, with a protected render queue. It has no app window, shortcut or login start: never add one back (`scripts/install.test.js` checks). Windows, Linux and macOS, with Claude Code or OpenCode. Linux and macOS are new, not yet tested on real machines. Node 22+, ES modules, no build step, vanilla-JS UI and built-in render protection. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md) and the film [project contract](docs/PROJECT-CONTRACT.md). Root `AGENTS.md` points to these same instructions.
+Edit Hub is a local web page, opened by Claude in its browser pane, for editing and reviewing videos with Claude, with a protected render queue. It does only that: no crew of agents, terminal, phone access, posts or thumbnails. It has no app window, shortcut or login start: never add one back (`scripts/install.test.js` checks). Windows, Linux and macOS, with Claude Code or OpenCode. Linux and macOS are new, not yet tested on real machines. Node 22+, ES modules, no build step, vanilla-JS UI and built-in render protection. Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/PLATFORMS.md](docs/PLATFORMS.md) and the film [project contract](docs/PROJECT-CONTRACT.md). Root `AGENTS.md` points to these same instructions.
 
 ## Install, update, uninstall
 When the user asks to install, set up, update or uninstall Edit Hub, read `docs/agent/install.md` first and follow it.
 
 ## Agent integration
-Each selected agent gets its own MCP registration, skill and optional marked Edit Hub rule block. The one skill source is `skill/edithub/SKILL.md`; never copy personal rules from one agent to the other. Claude global rules are in `~/.claude/CLAUDE.md`; OpenCode uses `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`). When OpenCode's file exists, it takes precedence over the Claude compatibility rules; setup prints this consequence. MCP changes prefer the agent CLI, and unreadable/conflicting configuration is left untouched. Update/uninstall may change only integration entries owned by the target install. Settings → Agent name controls presentation; stored note values remain compatible.
+Each selected agent gets its own MCP registration, skill and optional marked Edit Hub rule block. The installed skill is `skill/edithub/SKILL.md`; it points to the others in `skill/` (cutting, reference videos), which are read from this folder; never copy personal rules from one agent to the other. Claude global rules are in `~/.claude/CLAUDE.md`; OpenCode uses `~/.config/opencode/AGENTS.md` (or `$XDG_CONFIG_HOME/opencode/AGENTS.md`). When OpenCode's file exists, it takes precedence over the Claude compatibility rules; setup prints this consequence. MCP changes prefer the agent CLI, and unreadable/conflicting configuration is left untouched. Update/uninstall may change only integration entries owned by the target install. Settings → Agent name controls presentation; stored note values remain compatible.
 
 ## Map
 - `server/platform.js`: operating-system integrations and injectable dependencies. Keep OS selection here; preserve Windows behavior and existing public return shapes.
 - `server/hub.js`: loopback HTTP/SSE; `scan.js`: catalog; `live.js`: preview; `notes.js`: review; `jobs.js`: queue; `tools.js`, `mcp.js`, `cli.js`: agent tools.
 - `server/guard.js`: built-in render protection; `ramhogs.js`: RAM consumers; `encoders.js`: probed encoder arguments.
 - `server/config.js`, `scripts/init-config.mjs`: workspace and settings; `scripts/agents.mjs`: agent integrations; `scripts/install.mjs`: shared Windows/Unix install/update/uninstall decisions.
-- `ui/app.js`, `ui/review*`, `ui/thumbstudio*`: vanilla browser UI. `engine-hooks/`: page hooks; `examples/hello-film`: example; `templates/new-film`: film starter; `styles/`: ready-made looks (`STYLE.md` + starter each, listed in `styles/README.md`; no private data, paths or non-redistributable files: `scripts/styles.test.js`); `templates/thumbnail`: thumbnail templates.
+- `ui/app.js`, `ui/editor-page.js`, `ui/review/`: vanilla browser UI (`ui/imports.test.js`: no missing or unused module). `skill/`: the skills. `engine-hooks/`: page hooks; `examples/hello-film`: example; `templates/new-film`: film starter; `styles/`: ready-made looks (`STYLE.md` + starter each, listed in `styles/README.md`; no private data, paths or non-redistributable files: `scripts/styles.test.js`).
 
 ## Development rules
 - Work on scratch copies and test hubs, never the user's films or another install. Other sessions may be rendering.
@@ -26,7 +26,7 @@ Each selected agent gets its own MCP registration, skill and optional marked Edi
 - The UI never imports `server/` or Node modules. After changing UI, check pages and the console with a scratch hub. Do not play or render a film merely to inspect application pages.
 - Before committing: `npm test`, `node --check` changed source files and inspect the staged diff for private paths, identities, tokens and user content. Tests isolate home, temp, workspace and data under `.test-tmp`; OS tests inject dependencies. Linux/macOS desktop and rendering acceptance still requires real hardware.
 - Keep `templates/new-film/render.js` equal to `examples/hello-film/render.js`. See [docs/RENDER-SPEED.md](docs/RENDER-SPEED.md) for render-specific verification.
-- Publish only when asked. Browser upload cannot carry dot-prefixed names; `.github/workflows/test.yml` must be uploaded through a route that supports it. Do not work around upload exclusions. `scripts/make-upload.mjs` prepares the normal upload folder when publishing is authorized.
+- Publish only when asked. `scripts/make-upload.mjs` prepares the normal upload folder when publishing is authorized.
 
 Older distributed copies are not updated by source edits: distribute the new version and explicitly update the intended install.
 

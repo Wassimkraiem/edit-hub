@@ -293,7 +293,7 @@ export async function editorPage(page, id, file) {
   const tracksOffer = () => h('section', {}, h('p', { class: 'dim' }, 'This film is written without tracks: you can change its sound, add sounds and leave notes. To cut and move its pieces by hand, it needs a timeline.'),
     h('button', { onclick: async e => { e.target.disabled = true; await tell('tracks', `Edit Hub: put "${proj.title}" (${proj.path}) on a timeline so I can cut and move its clips by hand (docs/PROJECT-CONTRACT.md §5.5: timeline.json, vhtimeline.js, project.json sound.build). The film must look and sound the same. No render.`); } }, `Ask ${agentName()} to put it on tracks`));
   async function tell(kind, msg) {
-    try { const r = await sendToAgent(id, kind, msg); toast(r.line); if (r.to === 'director') location.hash = '#/crew'; }
+    try { const r = await sendToAgent(id, kind, msg); toast(r.line); }
     catch (e) { try { await navigator.clipboard.writeText(msg); toast(`It could not be sent (${e.message}). The message is copied: paste it in your chat.`, true); } catch { toast(`Tell ${agentName()}: ${msg}`, true); } }
   }
 

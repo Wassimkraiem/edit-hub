@@ -191,9 +191,8 @@ pictures in `vh2d/`). A page that wants these edits in its renders must apply th
 sound edits are applied by Edit Hub when it builds the mix. Never delete or overwrite these keys when editing the film.
 
 ### 5.5 The timeline (`timeline.json` + `timeline.js`, multi-track films)
-A film on the timeline keeps where every clip sits in `timeline.json`; its code only says what clips look like
-(`docs/MULTITRACK-PLAN.md`). The user changes the file by hand on the
-Edit page, with no agent. The shape:
+A film on the timeline keeps where every clip sits in `timeline.json`; its code only says what clips look like.
+The user changes the file by hand on the Edit page, with no agent. The shape:
 
 ```jsonc
 { "v": 1, "fps": 30, "w": 1080, "h": 1920, "dur": 38.67,          // dur optional: else the end of the last clip

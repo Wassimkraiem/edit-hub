@@ -220,9 +220,9 @@ export async function roughcutPage(page, id, { built = false } = {}) {
     approveBtn.disabled = true;
     try {
       clearTimeout(saveTimer); const r = await api(`/api/project/${id}/roughcut/approve`, { method: 'POST', body: editList() }); setStatus('approved', `${fmt(r.length)} long`);
-      const msg = `Edit Hub: rough cut approved on "${proj.title}" (${proj.path}). Read it with hub_roughcut, then make the edit: put the cut on a timeline (timeline.json), add the animations and the sound effects, and open it with hub_live. No storyboard, no render.`;
-      // straight to the Director, then its chat (you see it carry on); only if it cannot take it: the old copy-and-paste
-      try { const r = await sendToAgent(id, 'roughcut', msg); toast('Approved. ' + r.line); if (r.to === 'director') location.hash = '#/crew'; }
+      const msg = `Edit Hub: rough cut approved on "${proj.title}" (${proj.path}). Read it with hub_roughcut, then make the edit: put the cut on a timeline (timeline.json), add the animations and the sound effects, and open it with hub_live. No render.`;
+      // straight to the conversation; only if it cannot be sent: copy and paste
+      try { const r = await sendToAgent(id, 'roughcut', msg); toast('Approved. ' + r.line); }
       catch (e) { try { await navigator.clipboard.writeText(msg); toast(`Approved, but it could not be sent (${e.message}). Message copied: paste it in your Claude chat.`, true); } catch { toast('Approved. Tell Claude: ' + msg, true); } }
     } catch (e) { toast(e.message, true); } finally { approveBtn.disabled = false; }
   }

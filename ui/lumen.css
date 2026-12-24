@@ -1,5 +1,5 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: Lumen (deal 3/3, seed local-studio-where-video-39c7·400794ef·2026-11-15·r0) · redesign: restyle
- * nav: kept (Edit Hub's sidebar, Crew first) · signature: the crew board on the Crew page · states: loading, empty, error, full
+ * nav: kept (Edit Hub's sidebar) · states: loading, empty, error, full
  * axes: dark/roman-serif/warm · posture: restrained · contrast: pass · lumen: night, surfaces moved to warm neutral by request · v2.0.0 */
 /* Hallmark · pre-emit critique: P2 H2 E3 S3 R2 V3 · weakest: R (the review and thumbnail pages keep ~90 literal colours of their own), remapped through Edit Hub's tokens rather than rewritten */
 /* Hallmark · answered 38iii: no hero verb in an app; the rose marks recording only */
@@ -10,7 +10,7 @@
 @font-face { font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; src: url("/fonts/archivo-latin.woff2") format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 
 /* local addition: Edit Hub restyled in Lumen. Edit Hub's own tokens now point at Lumen's, so every page changes
-   look without its layout or code changing. Loaded after style.css, review.css and thumbstudio.css. */
+   look without its layout or code changing. Loaded after style.css and review.css. */
 /* Edit Hub: black, white and blue. paper = the page, side = sidebars (darker), paper-2/3 = raised surfaces. One blue
    (accent) for actions, links and focus, with dark ink on it (7.5:1); a sky blue as the second colour. */
 :root {

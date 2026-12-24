@@ -1,6 +1,6 @@
 # Edit Hub architecture
 
-A local Node 22 server (ES modules, no build step, two npm dependencies plus `puppeteer-core` for render scripts),
+A local Node 22 server (ES modules, no build step, two npm dependencies (MCP SDK, zod) plus `puppeteer-core` for render scripts),
 a vanilla-JS UI, built-in Node render protection and MCP tools for Claude Code or OpenCode. Windows is established; Linux and macOS are new and await real-machine acceptance. There is no compiled helper program.
 What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.md).
 
@@ -18,10 +18,10 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 | File | Role |
 |---|---|
 | `server/platform.js` | Injectable OS layer: paths, browser/tools, system UI, reversible Trash, volumes, notifications, process trees, protection and capabilities. |
-| `server/config.js` | `data/config.json`: the workspace (`baseDir`: `VIDEOHUB_BASE_DIR` → `config.baseDir` → `Documents\EditHub`; the folder defaults derive from it), roots, folders (outputs, sounds, archive, thumbnails, studio), `skipFolders`, render settings (`render.encoder`). First run: the films folder + discovered suggestions (off). An existing config keeps every value it has. |
+| `server/config.js` | `data/config.json`: the workspace (`baseDir`: `VIDEOHUB_BASE_DIR` → `config.baseDir` → `Documents\EditHub`; the folder defaults derive from it), roots, folders (outputs, sounds, archive, studio), `skipFolders`, render settings (`render.encoder`). First run: the films folder + discovered suggestions (off). An existing config keeps every value it has. |
 | `scripts/init-config.mjs` | Setup's helper: what is decided already (`--state`), workspace checks, creating the workspace + README.txt and writing `config.json` (never overwriting a value), encoder detection (`--detect`), the example film (`--example`). The shared Node installer asks and passes answers (`data/setup-answers.json` remembers them). |
 | `server/encoders.js` | Render encoders: which ones this PC can use (one tiny test encode each, cached in `data/encoders.json`; `GET /api/encoders`), their ffmpeg arguments (the template's `render.js` carries a copy, kept equal by a test), `VIDEOHUB_ENCODER` for jobs. See RENDER-SPEED.md. |
-| `server/legacy.js`, `ui/values.js` | Stored values (note/project/thumbnail statuses, note kinds) and the one place old Turkish values are mapped to English. |
+| `server/legacy.js`, `ui/values.js` | Stored values (note/project statuses, note kinds) and the one place old Turkish values are mapped to English. |
 | `server/scan.js` | Projects under the roots, video roles, duplicates, card thumbnails; root watchers so soft scans re-walk only changed projects. |
 | `server/source-revision.js` | A project's code revision (live covers; 409 on stale covers). |
 | `server/live.js` | Live preview: finds the page/fps/size/length/sound, serves `/live/<id>/…`, watches code → SSE `live-changed`. |
@@ -32,19 +32,19 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 | `server/outputs.js`, `ciktilar.js`, `ciktilar-dir.js` | "Recent renders" list; the global outputs folder (hard links, one folder per day). |
 | `server/janitor.js` | Cleanup candidates (safe/deep), reversible Trash / Recycle Bin, archive; one cleanup at a time. |
 | `server/tools.js` | The `hub_*` tools. |
-| `server/transcript.js`, `layers.js`, `scenes.js` | Narration text, sound stems + cues, scene lane. |
+| `server/transcript.js` | Narration text. |
+| `server/events.js` | Reviews on their way to the Claude conversation: `.videohub/events.jsonl`, `hub_wait`, "Continue in another chat". |
+| `server/roughcut.js`, `timeline.js` | The rough cut and the timeline of a film. |
 | `server/tweaks.js`, `sound.js`, `vhsound.mjs`, `soundedit.js`, `sfxlib.mjs`, `edit2d.js` | The film's `tweaks.json` (one writer), mix rebuilds, added sound clips, ready-made effects, 2D layers. |
 | `server/example.js` | First-run helper that copies `examples/hello-film` into the films folder. |
-| `server/thumbstudio/` | Thumbnail Studio: store, schema, templates (`templates/thumbnail`), variants and notes (the selected agent makes the images). |
-| `ui/app.js` | Pages (Projects, project, Renders, Recent renders, Disk, Settings); `ui/editor-page.js` the one Edit page (`#/editor/<id>[/<video>]`: timeline film, film without tracks, rendered video, and the rough cut through `ui/roughcut-page.js`), with `ui/timeline-edit.js` (pure timeline edits), `ui/editor-notes.js` (drawing and notes), `ui/handover.js` ("Continue in another chat"); `ui/review.js` is the old review editor, no longer reachable, `ui/review/*` modules are shared with the Edit page; `ui/thumbstudio/*`. |
+| `ui/app.js` | Pages (Projects, project, Renders, Recent renders, Disk, Settings); `ui/editor-page.js` the one Edit page (`#/editor/<id>[/<video>]`: timeline film, film without tracks, rendered video, and the rough cut through `ui/roughcut-page.js`), with `ui/timeline-edit.js` (pure timeline edits), `ui/editor-notes.js` (drawing and notes), `ui/handover.js` ("Continue in another chat"); `ui/review/*` are its parts (live player, sound library, notes, render button). |
 | `engine-hooks/` | Page-side hooks for the scene editor (`vhtweaks.js`) and 2D layers (`vh2d.js`) that engines can include. |
 
 ## Things that matter when changing the code
 - **Never block the hub.** Folder walks yield every 300 entries (`breather` in scan.js), the cleanup scan is async;
   one big synchronous loop in a request path once froze every request for ~20 s on a 50k-file project.
 - **The UI never imports from `server/`.** A browser cannot load server files or `node:` modules, and one broken module
-  in `app.js`'s import graph blanks the whole UI. Shared code lives in `ui/` as plain modules (`ui/values.js`,
-  `ui/thumbstudio/catalog.js`, `prompt.js`). Open the pages after a UI change.
+  in `app.js`'s import graph blanks the whole UI. Shared code lives in `ui/` as plain modules (`ui/values.js`); `ui/imports.test.js` checks the imports. Open the pages after a UI change.
 - **Per-frame code** (review `tick()`, the live loop) must not read layout: reading `clientWidth` after a text change
   reflowed ~100 note cards every frame (10.6 ms → 0.4 ms after the fix).
 - **Never hard-delete.** Trash / Recycle Bin (Windows refuses items bigger than the Bin) or archive (copy, verify, then remove; never
@@ -68,7 +68,7 @@ What film projects must look like is in [PROJECT-CONTRACT.md](PROJECT-CONTRACT.m
 ## Data
 - `data/` (per machine, never in git): `config.json`, `setup-answers.json`, `encoders.json`, `index.json` (scan), `jobs.json`, `probe-cache.json`, `thumbs/`,
   `media/`, `proxy/`, `ciktilar.json` (outputs index), `seen-outputs.json`, `perf.jsonl`, `sfx-lib/`.
-- Per project: `.videohub/` (notes, versions, project.json, scenes, chats, autoscan, thumbnails) and `tweaks.json`,
+- Per project: `.videohub/` (notes, versions, project.json, events) and `tweaks.json`,
   `vhaudio/`, `vh2d/` next to the film.
 
 ## Testing
