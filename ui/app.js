@@ -736,7 +736,7 @@ async function settingsPage(page) {
   };
   const arch = h('input', { value: c.archiveDir, style: { width: '420px' } });
   const par = h('select', {}, [1, 2].map(n => h('option', { value: n, selected: c.maxParallelRenders === n }, n === 1 ? 'One render at a time (recommended)' : `2 renders if ${Math.round(c.secondRenderMinFreeMB / 1024)} GB+ RAM is free`)));
-  // the other folders Edit Hub writes to or reads from (defaults under Documents\Edit Hub)
+  // the other folders Edit Hub writes to or reads from (defaults under Documents\EditHub)
   const ts = c.thumbstudio || {};
   const dirField = (label, value, help) => { const inp = h('input', { value: value || '', placeholder: 'not set', style: { width: '420px' } }); return { inp, row: h('div', { class: 'row', style: { margin: '6px 0' } }, h('span', { style: { width: '220px' } }, label), inp, folderButton(() => inp.value.trim(), (p) => { inp.value = p; }, label), help ? h('span', { class: 'dim', style: { fontSize: '12px' } }, help) : null) }; };
   const dOut = dirField('Outputs folder', c.outputsDir, 'every render as a hard link, one folder per day');

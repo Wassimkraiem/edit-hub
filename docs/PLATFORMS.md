@@ -7,7 +7,7 @@ Windows remains the established platform. Linux and macOS support are **new, not
 | Feature | Windows 10/11 | Linux desktop | macOS |
 |---|---|---|---|
 | Workspace, scan, notes and live preview | Supported | Implemented; real desktop verification pending | Implemented; real desktop verification pending |
-| Settings location | Existing `%APPDATA%/RenderGuard` protection settings; install `data/` for hub data | `$XDG_CONFIG_HOME/videohub` or `~/.config/videohub` protection settings; install `data/` for hub data | `~/Library/Application Support/Edit Hub` protection settings; install `data/` for hub data |
+| Settings location | Existing `%APPDATA%/RenderGuard` protection settings; install `data/` for hub data | `$XDG_CONFIG_HOME/videohub` or `~/.config/videohub` protection settings; install `data/` for hub data | `~/Library/Application Support/VideoHub` protection settings; install `data/` for hub data |
 | Desktop and Documents | Existing OneDrive-aware lookup | `xdg-user-dir`, then `~/Desktop` and `~/Documents` | `~/Desktop` and `~/Documents` |
 | ffmpeg and ffprobe | PATH and existing `C:/ffmpeg/bin` fallback | Native executables on PATH | Native executables on PATH (including the standard Homebrew folders) |
 | Browser discovery | Existing Edge and Chrome locations | Native Chrome, Chromium and Edge on PATH; `VIDEOHUB_BROWSER` override | Chrome, Edge and Chromium in `/Applications` or `~/Applications`; `VIDEOHUB_BROWSER` override |
