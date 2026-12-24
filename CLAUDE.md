@@ -26,7 +26,7 @@ Each selected agent gets its own MCP registration, skill and optional marked Edi
 - The UI never imports `server/` or Node modules. After changing UI, check pages and the console with a scratch hub. Do not play or render a film merely to inspect application pages.
 - Before committing: `npm test`, `node --check` changed source files and inspect the staged diff for private paths, identities, tokens and user content. Tests isolate home, temp, workspace and data under `.test-tmp`; OS tests inject dependencies. Linux/macOS desktop and rendering acceptance still requires real hardware.
 - Keep `templates/new-film/render.js` equal to `examples/hello-film/render.js`. See [docs/RENDER-SPEED.md](docs/RENDER-SPEED.md) for render-specific verification.
-- Publish only when asked. `scripts/make-upload.mjs` prepares the normal upload folder when publishing is authorized.
+- Publish only when asked.
 
 Older distributed copies are not updated by source edits: distribute the new version and explicitly update the intended install.
 
